@@ -25,7 +25,7 @@ class AppState extends ChangeNotifier {
     }
     await _refreshLibraries();
     if (libraries.isEmpty) {
-      // 演示库被删除过：补一个空库，不含任何演示数据
+      // 演示库被删除过：补一个空库，不含任何演示数据与预置分类
       final id = await repository.createLibrary('我的库');
       await _refreshLibraries();
       current = _byId(id);
@@ -56,7 +56,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 新建一个空库（不含演示数据）并切换过去
+  /// 新建一个空库：不含演示数据，也不预置任何分类，
+  /// 分类由用户在该库内自行创建（与其他库零共享）。
   Future<Library?> createLibrary(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return null;

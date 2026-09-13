@@ -53,6 +53,22 @@ class ItemCategory {
     for (final c in all) {
       if (c.name == name) return c;
     }
-    return other;
+    // 每个库可自定义分类：未知名称按名称哈希取配色
+    const palette = [
+      Color(0xFF5C6BC0), Color(0xFF26A69A), Color(0xFFEF5350),
+      Color(0xFFAB47BC), Color(0xFFFF7043), Color(0xFF66BB6A),
+      Color(0xFFFFCA28), Color(0xFF42A5F5), Color(0xFF8D6E63),
+      Color(0xFF78909C),
+    ];
+    final h = name.hashCode.abs();
+    return ItemCategory(
+      name,
+      Icons.label_outline,
+      palette[h % palette.length],
+    );
   }
+
+  /// 新库 / 迁移时的默认分类名单（每库一份独立副本）
+  static List<String> get defaultNames =>
+      all.map((c) => c.name).toList(growable: false);
 }

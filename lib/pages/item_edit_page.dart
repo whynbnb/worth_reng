@@ -7,6 +7,7 @@ import '../models/categories.dart';
 import '../services/image_service.dart';
 import '../utils/breakpoints.dart';
 import '../utils/format.dart';
+import '../widgets/category_manager.dart';
 
 class ItemEditPage extends StatefulWidget {
   final Item? item; // null 表示新增
@@ -33,7 +34,8 @@ class _ItemEditPageState extends State<ItemEditPage> {
   final _price = TextEditingController();
   final _notes = TextEditingController();
 
-  late ItemCategory _category;
+  List<Category> _categories = [];
+  int? _selectedCategoryId;
   late DateTime _purchaseDate;
   bool _stillInUse = true;
   DateTime? _discardDate;
@@ -46,9 +48,6 @@ class _ItemEditPageState extends State<ItemEditPage> {
   void initState() {
     super.initState();
     final item = widget.item;
-    _category = item == null
-        ? ItemCategory.other
-        : ItemCategory.of(item.category);
     _purchaseDate = item?.purchaseDate ?? DateTime.now();
     _stillInUse = item?.stillInUse ?? true;
     _discardDate = item?.discardDate;
@@ -57,9 +56,24 @@ class _ItemEditPageState extends State<ItemEditPage> {
       _brand.text = item.brand ?? '';
       _price.text = item.price.toStringAsFixed(2);
       _notes.text = item.notes ?? '';
+      _selectedCategoryId = item.categoryId;
       _imagesLoading = true;
       _loadImages();
     }
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    final list = await widget.repository.getCategories(widget.libraryId);
+    if (!mounted) return;
+    setState(() {
+      _categories = list;
+      // 编辑时原分类可能已被删除；新物品时默认选第一个
+      if (_selectedCategoryId == null ||
+          !list.any((c) => c.id == _selectedCategoryId)) {
+        _selectedCategoryId = list.isEmpty ? null : list.first.id;
+      }
+    });
   }
 
   Future<void> _loadImages() async {
@@ -204,29 +218,48 @@ class _ItemEditPageState extends State<ItemEditPage> {
             ),
             const SizedBox(height: 12),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<ItemCategory>(
-                    initialValue: _category,
-                    decoration: const InputDecoration(
-                      labelText: '分类',
-                      border: OutlineInputBorder(),
+                  child: DropdownButtonFormField<int>(
+                    initialValue: _selectedCategoryId,
+                    decoration: InputDecoration(
+                      labelText: '分类（本库独立，可选）',
+                      border: const OutlineInputBorder(),
+                      helperText: _categories.isEmpty
+                          ? '本库还没有分类，可点右侧设置添加'
+                          : '仅显示当前库的分类',
+                      suffixIcon: IconButton(
+                        tooltip: '管理本库分类',
+                        icon: const Icon(Icons.settings_outlined, size: 20),
+                        onPressed: () async {
+                          await CategoryManagerDialog.show(
+                            context,
+                            repository: widget.repository,
+                            libraryId: widget.libraryId,
+                          );
+                          _loadCategories();
+                        },
+                      ),
                     ),
-                    items: ItemCategory.all
-                        .map((c) => DropdownMenuItem(
-                              value: c,
-                              child: Row(
-                                children: [
-                                  Icon(c.icon, size: 18, color: c.color),
-                                  const SizedBox(width: 8),
-                                  Text(c.name),
-                                ],
-                              ),
-                            ))
+                    items: _categories
+                        .map((c) {
+                          final visual = ItemCategory.of(c.name);
+                          return DropdownMenuItem(
+                            value: c.id,
+                            child: Row(
+                              children: [
+                                Icon(visual.icon,
+                                    size: 18, color: visual.color),
+                                const SizedBox(width: 8),
+                                Text(c.name),
+                              ],
+                            ),
+                          );
+                        })
                         .toList(),
-                    onChanged: (c) {
-                      if (c != null) setState(() => _category = c);
-                    },
+                    onChanged: (v) =>
+                        setState(() => _selectedCategoryId = v),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -372,8 +405,8 @@ class _ItemEditPageState extends State<ItemEditPage> {
         final id = await widget.repository.insertItem(
           ItemsCompanion.insert(
           libraryId: widget.libraryId,
+          categoryId: Value(_selectedCategoryId),
           name: _name.text.trim(),
-          category: _category.name,
           brand: Value(_brand.text.trim().isEmpty ? null : _brand.text.trim()),
           price: price,
           purchaseDate: _purchaseDate,
@@ -385,7 +418,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
       } else {
         final updated = widget.item!.copyWith(
           name: _name.text.trim(),
-          category: _category.name,
+          categoryId: Value(_selectedCategoryId),
           brand: Value(_brand.text.trim().isEmpty ? null : _brand.text.trim()),
           price: price,
           purchaseDate: _purchaseDate,

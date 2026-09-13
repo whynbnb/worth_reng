@@ -3,26 +3,26 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../models/categories.dart';
-import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../utils/format.dart';
 
 class ItemCard extends StatelessWidget {
-  final Item item;
+  final ItemWithCategory entry;
   final ItemRepository repository;
   final VoidCallback onTap;
 
   const ItemCard({
     super.key,
-    required this.item,
+    required this.entry,
     required this.repository,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final item = entry.item;
     final scheme = Theme.of(context).colorScheme;
-    final category = ItemCategory.of(item.category);
+    final category = ItemCategory.of(entry.categoryName);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: InkWell(
@@ -80,7 +80,7 @@ class ItemCard extends StatelessWidget {
                       children: [
                         Icon(category.icon, size: 14, color: category.color),
                         const SizedBox(width: 3),
-                        Text(item.category,
+                        Text(entry.categoryName,
                             style: Theme.of(context)
                                 .textTheme
                                 .bodySmall
@@ -125,6 +125,7 @@ class ItemCard extends StatelessWidget {
   }
 
   Widget _statusBadge(BuildContext context) {
+    final item = entry.item;
     final color = item.stillInUse ? Colors.green : Colors.grey;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

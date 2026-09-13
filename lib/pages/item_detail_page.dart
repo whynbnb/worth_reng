@@ -22,19 +22,28 @@ class ItemDetailPage extends StatefulWidget {
 
 class _ItemDetailPageState extends State<ItemDetailPage> {
   late Item _item;
+  Category? _category;
 
   @override
   void initState() {
     super.initState();
     _item = widget.item;
+    _loadCategory();
   }
 
   ItemRepository get _repo => widget.repository;
 
+  Future<void> _loadCategory() async {
+    final catId = _item.categoryId;
+    if (catId == null) return;
+    final c = await _repo.getCategoryById(catId);
+    if (mounted) setState(() => _category = c);
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final category = ItemCategory.of(_item.category);
+    final category = ItemCategory.of(_category?.name ?? '其他');
     return Scaffold(
       appBar: AppBar(
         title: Text(_item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -149,6 +158,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           children: [
             _row('购入时间', formatDate(_item.purchaseDate)),
             _row('丢弃时间', formatDate(_item.discardDate)),
+            if (_category != null) _row('分类', _category!.name),
             if (_item.brand != null && _item.brand!.trim().isNotEmpty)
               _row('品牌', _item.brand!),
             if (_item.notes != null && _item.notes!.trim().isNotEmpty)
@@ -351,7 +361,12 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
   void _reload() {
     _repo.getItem(_item.id).then((fresh) {
-      if (mounted) setState(() => _item = fresh);
+      if (mounted) {
+        setState(() {
+          _item = fresh.item;
+        });
+        _loadCategory();
+      }
     });
   }
 

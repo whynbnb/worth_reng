@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../data/item_repository.dart';
-import '../models/categories.dart';
 import '../state/app_state.dart';
 import '../utils/breakpoints.dart';
 import '../widgets/item_card.dart';
@@ -29,7 +28,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   String _search = '';
-  String? _category;
+  int? _categoryId;
   StatusFilter _status = StatusFilter.all;
 
   AppState get _app => widget.appState;
@@ -145,14 +144,22 @@ class _HomePageState extends State<HomePage> {
             ),
             SizedBox(
               height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: [
-                  _categoryChip(null, '全部'),
-                  ...ItemCategory.all
-                      .map((c) => _categoryChip(c.name, c.name)),
-                ],
+              child: StreamBuilder<List<Category>>(
+                stream: _repo.watchCategories(libraryId),
+                builder: (context, snap) {
+                  final categories = snap.data ?? const <Category>[];
+                  _resetStaleCategory(categories);
+                  return ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12),
+                    children: [
+                      _categoryChip(null, '全部'),
+                      ...categories
+                          .map((c) => _categoryChip(c.id, c.name)),
+                    ],
+                  );
+                },
               ),
             ),
             Padding(
@@ -181,26 +188,37 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _categoryChip(String? value, String label) {
-    final selected = _category == value;
+  /// 筛选的分类在切换库后可能不存在，自动复位
+  void _resetStaleCategory(List<Category> categories) {
+    if (_categoryId != null &&
+        !categories.any((c) => c.id == _categoryId)) {
+      _categoryId = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  Widget _categoryChip(int? value, String label) {
+    final selected = _categoryId == value;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: ChoiceChip(
         label: Text(label),
         selected: selected,
         showCheckmark: false,
-        onSelected: (_) => setState(() => _category = value),
+        onSelected: (_) => setState(() => _categoryId = value),
         visualDensity: VisualDensity.compact,
       ),
     );
   }
 
   Widget _buildList(int libraryId) {
-    return StreamBuilder<List<Item>>(
+    return StreamBuilder<List<ItemWithCategory>>(
       stream: _repo.watchItems(
         libraryId: libraryId,
         search: _search,
-        category: _category,
+        categoryId: _categoryId,
         stillInUse: _status == StatusFilter.all
             ? null
             : _status == StatusFilter.inUse,
@@ -220,9 +238,9 @@ class _HomePageState extends State<HomePage> {
           padding: const EdgeInsets.only(bottom: 88),
           itemCount: items.length,
           itemBuilder: (context, i) => ItemCard(
-            item: items[i],
+            entry: items[i],
             repository: _repo,
-            onTap: () => _openDetail(items[i]),
+            onTap: () => _openDetail(items[i].item),
           ),
         );
       },
@@ -239,7 +257,7 @@ class _HomePageState extends State<HomePage> {
           Icon(Icons.inventory_2_outlined, size: 64, color: scheme.outline),
           const SizedBox(height: 12),
           Text(
-            _search.isEmpty && _category == null
+            _search.isEmpty && _categoryId == null
                 ? '「${_app.current?.name ?? ''}」还没有记录\n买过的实体物品，都可以记在这里'
                 : '没有符合条件的物品',
             textAlign: TextAlign.center,

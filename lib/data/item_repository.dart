@@ -1,8 +1,19 @@
 import 'package:drift/drift.dart';
 import 'package:worth_reng/data/database.dart';
+import 'package:worth_reng/models/categories.dart';
 
 /// AppSettings 中记录「当前选中的库」的键名
 const String kCurrentLibraryKey = 'current_library_id';
+
+/// 物品 + 所属分类（分类为本库私有）
+class ItemWithCategory {
+  final Item item;
+  final Category? category;
+
+  const ItemWithCategory({required this.item, this.category});
+
+  String get categoryName => category?.name ?? '未分类';
+}
 
 /// 首页统计数据
 class Overview {
@@ -108,6 +119,86 @@ class ItemRepository {
     return query.map((row) => row.read(db.items.id.count()) ?? 0).getSingle();
   }
 
+  // ---------- 分类（每个库独立） ----------
+
+  /// 新建库时写入一份默认分类（每库一份独立副本，不共享）
+  Future<void> seedDefaultCategories(int libraryId) async {
+    final existing = await countCategories(libraryId);
+    if (existing > 0) return;
+    var order = 0;
+    for (final name in ItemCategory.defaultNames) {
+      await db.into(db.categories).insert(
+            CategoriesCompanion.insert(
+              libraryId: libraryId,
+              name: name,
+              sortOrder: Value(order++),
+            ),
+          );
+    }
+  }
+
+  Future<int> countCategories(int libraryId) {
+    final query = db.selectOnly(db.categories)
+      ..addColumns([db.categories.id.count()])
+      ..where(db.categories.libraryId.equals(libraryId));
+    return query
+        .map((row) => row.read(db.categories.id.count()) ?? 0)
+        .getSingle();
+  }
+
+  Stream<List<Category>> watchCategories(int libraryId) =>
+      (db.select(db.categories)
+            ..where((t) => t.libraryId.equals(libraryId))
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.sortOrder),
+              (t) => OrderingTerm.asc(t.id),
+            ]))
+          .watch();
+
+  Future<List<Category>> getCategories(int libraryId) =>
+      (db.select(db.categories)
+            ..where((t) => t.libraryId.equals(libraryId))
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.sortOrder),
+              (t) => OrderingTerm.asc(t.id),
+            ]))
+          .get();
+
+  Future<Category?> getCategoryById(int id) =>
+      (db.select(db.categories)..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+
+  Future<int> insertCategory(int libraryId, String name) {
+    return db.into(db.categories).insert(
+          CategoriesCompanion.insert(
+            libraryId: libraryId,
+            name: name.trim(),
+            sortOrder: Value(999),
+          ),
+        );
+  }
+
+  Future<void> renameCategory(int id, String name) {
+    return (db.update(db.categories)..where((t) => t.id.equals(id)))
+        .write(CategoriesCompanion(name: Value(name.trim())));
+  }
+
+  Future<int> countItemsInCategory(int categoryId) {
+    final query = db.selectOnly(db.items)
+      ..addColumns([db.items.id.count()])
+      ..where(db.items.categoryId.equals(categoryId));
+    return query.map((row) => row.read(db.items.id.count()) ?? 0).getSingle();
+  }
+
+  /// 删除分类；被物品引用时抛出异常（DB 层亦有 RESTRICT 保护）
+  Future<void> deleteCategory(int id) async {
+    final count = await countItemsInCategory(id);
+    if (count > 0) {
+      throw Exception('该分类下仍有 $count 件物品，无法删除');
+    }
+    await (db.delete(db.categories)..where((t) => t.id.equals(id))).go();
+  }
+
   // ---------- 设置 ----------
 
   Future<int?> loadCurrentLibraryId() async {
@@ -120,41 +211,60 @@ class ItemRepository {
 
   // ---------- 物品 ----------
 
-  Stream<List<Item>> watchItems({
+  Stream<List<ItemWithCategory>> watchItems({
     required int libraryId,
     String search = '',
-    String? category,
+    int? categoryId,
     bool? stillInUse,
   }) {
-    final query = db.select(db.items);
-    query.where((t) {
-      Expression<bool> expr = t.libraryId.equals(libraryId);
+    Expression<bool> buildFilter() {
+      Expression<bool> expr = db.items.libraryId.equals(libraryId);
       if (search.trim().isNotEmpty) {
         final p = '%${search.trim()}%';
         expr = expr &
-            (t.name.like(p) |
-                (t.brand.isNotNull() & t.brand.like(p)) |
-                (t.notes.isNotNull() & t.notes.like(p)));
+            (db.items.name.like(p) |
+                (db.items.brand.isNotNull() & db.items.brand.like(p)) |
+                (db.items.notes.isNotNull() & db.items.notes.like(p)));
       }
-      if (category != null) {
-        expr = expr & t.category.equals(category);
+      if (categoryId != null) {
+        expr = expr & db.items.categoryId.equals(categoryId);
       }
       if (stillInUse != null) {
-        expr = expr & t.stillInUse.equals(stillInUse);
+        expr = expr & db.items.stillInUse.equals(stillInUse);
       }
       return expr;
-    });
-    query.orderBy([
-      (t) => OrderingTerm.desc(t.stillInUse),
-      (t) => OrderingTerm.desc(t.purchaseDate),
-      (t) => OrderingTerm.desc(t.id),
+    }
+
+    final query = db.select(db.items).join([
+      leftOuterJoin(db.categories,
+          db.categories.id.equalsExp(db.items.categoryId)),
     ]);
-    return query.watch();
+    query.where(buildFilter());
+    query.orderBy([
+      OrderingTerm.desc(db.items.stillInUse),
+      OrderingTerm.desc(db.items.purchaseDate),
+      OrderingTerm.desc(db.items.id),
+    ]);
+    return query.watch().map((rows) => rows
+        .map((row) => ItemWithCategory(
+              item: row.readTable(db.items),
+              category: row.readTableOrNull(db.categories),
+            ))
+        .toList());
   }
 
-  Future<Item> getItem(int id) => (db.select(db.items)
-        ..where((t) => t.id.equals(id)))
-      .getSingle();
+  Future<ItemWithCategory> getItem(int id) async {
+    final query = db.select(db.items).join([
+      leftOuterJoin(db.categories,
+          db.categories.id.equalsExp(db.items.categoryId)),
+    ]);
+    query.where(db.items.id.equals(id));
+    final row = await query.getSingle();
+    return ItemWithCategory(
+      item: row.readTable(db.items),
+      category: row.readTableOrNull(db.categories),
+    );
+  }
 
   /// [entry.libraryId] 必须指定；createdAt/updatedAt 在此统一盖章
   Future<int> insertItem(ItemsCompanion entry) => db.into(db.items).insert(

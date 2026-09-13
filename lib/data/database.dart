@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:worth_reng/models/categories.dart';
 
 part 'database.g.dart';
 
@@ -35,6 +36,22 @@ class Libraries extends Table {
       dateTime().withDefault(currentDateAndTime)();
 }
 
+/// 分类表：每个库拥有自己独立的分类，库与库之间零共享。
+/// 删除库时随级联清除；被物品引用的分类禁止删除（RESTRICT）。
+class Categories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  IntColumn get libraryId => integer().references(Libraries, #id,
+      onDelete: KeyAction.cascade, onUpdate: KeyAction.cascade)();
+
+  TextColumn get name => text()();
+
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  DateTimeColumn get createdAt =>
+      dateTime().withDefault(currentDateAndTime)();
+}
+
 /// 物品表：只记录实体物品（图书、电子产品、手办等），
 /// 不包含数字订阅、游戏等虚拟商品。
 class Items extends Table {
@@ -43,10 +60,11 @@ class Items extends Table {
   IntColumn get libraryId => integer().references(Libraries, #id,
       onDelete: KeyAction.cascade, onUpdate: KeyAction.cascade)();
 
-  TextColumn get name => text()();
+  /// 所属分类（本库内的分类）
+  IntColumn get categoryId => integer().nullable().references(Categories, #id,
+      onDelete: KeyAction.restrict, onUpdate: KeyAction.cascade)();
 
-  /// 分类名称，取值见 [lib/models/categories.dart]
-  TextColumn get category => text()();
+  TextColumn get name => text()();
 
   TextColumn get brand => text().nullable()();
 
@@ -108,13 +126,13 @@ class AppSettings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Libraries, Items, ItemImages, AppSettings])
+@DriftDatabase(tables: [Libraries, Categories, Items, ItemImages, AppSettings])
 class AppDatabase extends _$AppDatabase {
   /// [executor] 仅用于测试注入内存数据库，运行时保持为 null
   AppDatabase({QueryExecutor? executor}) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -131,6 +149,40 @@ class AppDatabase extends _$AppDatabase {
             await (update(items)).write(
               ItemsCompanion(libraryId: Value(defaultLib)),
             );
+          }
+          // v2 -> v3：分类改为每个库私有
+          if (from < 3) {
+            await m.createTable(categories);
+            await m.addColumn(items, items.categoryId);
+            // 仅为存有物品的库补建分类（用于映射既有物品）；
+            // 空库保持零分类，不预置任何共享内容。
+            final libs = await select(libraries).get();
+            for (final lib in libs) {
+              final itemCount = await customSelect(
+                'SELECT COUNT(*) AS c FROM items WHERE library_id = ?',
+                variables: [Variable.withInt(lib.id)],
+              ).map((row) => row.read<int>('c')).getSingle();
+              if (itemCount == 0) continue;
+              final catIds = <String, int>{};
+              var order = 0;
+              for (final name in ItemCategory.defaultNames) {
+                catIds[name] = await into(categories).insert(
+                  CategoriesCompanion.insert(
+                    libraryId: lib.id,
+                    name: name,
+                    sortOrder: Value(order++),
+                  ),
+                );
+              }
+              // 旧文本分类映射为对应分类 id，未匹配的归入「其他」
+              await customStatement(
+                "UPDATE items SET category_id = COALESCE("
+                "(SELECT c.id FROM categories c "
+                " WHERE c.library_id = items.library_id AND c.name = items.category),"
+                "${catIds[ItemCategory.other.name]})",
+              );
+            }
+            await customStatement('ALTER TABLE items DROP COLUMN category');
           }
         },
         beforeOpen: (details) async {

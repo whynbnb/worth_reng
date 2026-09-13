@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:image/image.dart' as img;
 
 import 'database.dart';
+import 'package:worth_reng/models/categories.dart';
 
 /// 演示数据：预置在「演示数据」库中。
 /// 用户新建的库不会包含任何演示数据。
@@ -16,11 +17,23 @@ Future<int> createDemoLibrary(AppDatabase db) async {
 /// 向指定库写入一组示例物品（含程序生成的占位图）
 Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
   final now = DateTime.now();
+  // 分类：每个库私有，演示库写入自己的分类副本
+  final catMap = <String, int>{};
+  var order = 0;
+  for (final name in ItemCategory.defaultNames) {
+    catMap[name] = await db.into(db.categories).insert(
+          CategoriesCompanion.insert(
+            libraryId: libraryId,
+            name: name,
+            sortOrder: Value(order++),
+          ),
+        );
+  }
   final demoItems = <ItemsCompanion>[
     ItemsCompanion.insert(
       libraryId: libraryId,
       name: '《三体（全集）》',
-      category: '图书',
+      categoryId: Value(catMap['图书']!),
       brand: const Value('重庆出版社'),
       price: 168,
       purchaseDate: DateTime(2022, 3, 15),
@@ -29,7 +42,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
     ItemsCompanion.insert(
       libraryId: libraryId,
       name: 'Kindle Paperwhite 5',
-      category: '电子产品',
+      categoryId: Value(catMap['电子产品']!),
       brand: const Value('Amazon'),
       price: 998,
       purchaseDate: DateTime(2021, 6, 1),
@@ -40,7 +53,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
     ItemsCompanion.insert(
       libraryId: libraryId,
       name: '初音未来 1/7 手办',
-      category: '手办模型',
+      categoryId: Value(catMap['手办模型']!),
       brand: const Value('Good Smile'),
       price: 699,
       purchaseDate: DateTime(2023, 2, 14),
@@ -49,7 +62,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
     ItemsCompanion.insert(
       libraryId: libraryId,
       name: 'Keychron K2 机械键盘',
-      category: '电子产品',
+      categoryId: Value(catMap['电子产品']!),
       brand: const Value('Keychron'),
       price: 499,
       purchaseDate: DateTime(2022, 11, 1),
@@ -58,7 +71,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
     ItemsCompanion.insert(
       libraryId: libraryId,
       name: '跑鞋 Gel-Kayano 28',
-      category: '运动户外',
+      categoryId: Value(catMap['运动户外']!),
       brand: const Value('ASICS'),
       price: 649,
       purchaseDate: DateTime(2024, 4, 1),
@@ -69,7 +82,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
     ItemsCompanion.insert(
       libraryId: libraryId,
       name: '漫画《20世纪少年》全套',
-      category: '图书',
+      categoryId: Value(catMap['图书']!),
       brand: const Value('东立'),
       price: 560,
       purchaseDate: DateTime(2021, 1, 1),
@@ -80,7 +93,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
     ItemsCompanion.insert(
       libraryId: libraryId,
       name: '保温杯',
-      category: '厨房用品',
+      categoryId: Value(catMap['厨房用品']!),
       brand: const Value('膳魔师'),
       price: 159,
       purchaseDate: DateTime(2025, 10, 1),
@@ -88,7 +101,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
     ItemsCompanion.insert(
       libraryId: libraryId,
       name: '头戴式降噪耳机',
-      category: '电子产品',
+      categoryId: Value(catMap['电子产品']!),
       brand: const Value('Sony'),
       price: 2399,
       purchaseDate: DateTime(2024, 11, 11),
