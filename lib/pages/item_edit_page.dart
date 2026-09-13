@@ -5,6 +5,7 @@ import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../models/categories.dart';
 import '../services/image_service.dart';
+import '../services/llm_service.dart';
 import '../utils/breakpoints.dart';
 import '../utils/format.dart';
 import '../widgets/category_manager.dart';
@@ -43,6 +44,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
   List<PendingImage> _images = [];
   bool _imagesLoading = false;
   bool _saving = false;
+  final LlmService _llm = LlmService();
 
   @override
   void initState() {
@@ -61,6 +63,78 @@ class _ItemEditPageState extends State<ItemEditPage> {
       _loadImages();
     }
     _loadCategories();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _brand.dispose();
+    _price.dispose();
+    _notes.dispose();
+    _llm.close();
+    super.dispose();
+  }
+
+  // ---------- AI 识别 ----------
+
+  /// 对图片运行视觉 LLM 识别，弹出结果对话框；
+  /// 确认后回填表单（名称/品牌/分类/备注）。
+  Future<void> _scanImage(PendingImage image) async {
+    final config = await widget.repository.getActiveLlmConfig();
+    if (!mounted) return;
+    if (config == null) {
+      _toast('尚未配置视觉模型，请先到「设置…」添加');
+      return;
+    }
+    final result = await showDialog<ScanResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _ScanDialog(
+        llm: _llm,
+        config: config,
+        image: image,
+      ),
+    );
+    if (result == null || result.isEmpty || !mounted) return;
+    _applyScan(result);
+  }
+
+  void _applyScan(ScanResult result) {
+    setState(() {
+      // 名称：识别结果非空且当前为空/占位时直接填，否则询问覆盖
+      if (result.name.isNotEmpty) _name.text = result.name;
+      if (result.brand.isNotEmpty) _brand.text = result.brand;
+      // 分类：匹配本库分类（精确名/包含关系）
+      final matched = _matchCategory(result.category);
+      if (matched != null) _selectedCategoryId = matched;
+      // 备注：details + summary 追加（不覆盖已有内容）
+      final buf = StringBuffer();
+      if (result.detailsLine.isNotEmpty) buf.write(result.detailsLine);
+      if (result.summary.isNotEmpty) {
+        if (buf.isNotEmpty) buf.write('；');
+        buf.write(result.summary);
+      }
+      if (buf.isNotEmpty) {
+        _notes.text = _notes.text.trim().isEmpty
+            ? buf.toString()
+            : '${_notes.text.trim()}；AI：${buf.toString()}';
+      }
+    });
+  }
+
+  int? _matchCategory(String hint) {
+    if (hint.isEmpty) return null;
+    for (final c in _categories) {
+      if (c.name == hint || c.name.contains(hint) || hint.contains(c.name)) {
+        return c.id;
+      }
+    }
+    return null;
+  }
+
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _loadCategories() async {
@@ -94,15 +168,6 @@ class _ItemEditPageState extends State<ItemEditPage> {
           .toList();
       _imagesLoading = false;
     });
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _brand.dispose();
-    _price.dispose();
-    _notes.dispose();
-    super.dispose();
   }
 
   @override
@@ -157,18 +222,21 @@ class _ItemEditPageState extends State<ItemEditPage> {
                     kind: ImageKind.promo,
                     images: _images,
                     onChanged: () => setState(() {}),
+                    onScan: _scanImage,
                   ),
                   const SizedBox(height: 12),
                   ImageSection(
                     kind: ImageKind.arrival,
                     images: _images,
                     onChanged: () => setState(() {}),
+                    onScan: _scanImage,
                   ),
                   const SizedBox(height: 12),
                   ImageSection(
                     kind: ImageKind.status,
                     images: _images,
                     onChanged: () => setState(() {}),
+                    onScan: _scanImage,
                   ),
                 ],
                 const SizedBox(height: 96),
@@ -449,12 +517,14 @@ class ImageSection extends StatelessWidget {
   final ImageKind kind;
   final List<PendingImage> images;
   final VoidCallback onChanged;
+  final void Function(PendingImage image)? onScan;
 
   const ImageSection({
     super.key,
     required this.kind,
     required this.images,
     required this.onChanged,
+    this.onScan,
   });
 
   List<PendingImage> get _list =>
@@ -569,6 +639,18 @@ class ImageSection extends StatelessWidget {
               ),
             ),
           ),
+          Positioned(
+            bottom: 2,
+            left: 2,
+            child: InkWell(
+              onTap: () => onScan?.call(image),
+              child: CircleAvatar(
+                radius: 11,
+                backgroundColor: Colors.black54,
+                child: Icon(Icons.auto_awesome, size: 13, color: Colors.white),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -643,3 +725,137 @@ class ImageSection extends StatelessWidget {
   }
 }
 
+
+/// AI 识别对话框：调用视觉 LLM 扫描图片，展示结构化结果。
+/// 返回 [ScanResult]（点「应用到表单」时）或 null（取消）。
+class _ScanDialog extends StatelessWidget {
+  final LlmService llm;
+  final LlmConfig config;
+  final PendingImage image;
+
+  const _ScanDialog({
+    required this.llm,
+    required this.config,
+    required this.image,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Row(
+        children: [
+          Icon(Icons.auto_awesome, size: 20),
+          SizedBox(width: 8),
+          Text('AI 识别'),
+        ],
+      ),
+      content: SizedBox(
+        width: 380,
+        child: FutureBuilder<ScanResult>(
+          future: llm.scanImage(config, image.bytes),
+          builder: (context, snap) {
+            if (snap.hasError) {
+              return _errorView(context, snap.error.toString());
+            }
+            if (!snap.hasData) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('正在调用视觉模型识别图片…'),
+                  ],
+                ),
+              );
+            }
+            return _resultView(context, snap.data!);
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, null),
+          child: const Text('取消'),
+        ),
+      ],
+    );
+  }
+
+  Widget _errorView(BuildContext context, String message) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.error_outline, color: scheme.error, size: 20),
+            const SizedBox(width: 8),
+            Text('识别失败',
+                style: TextStyle(color: scheme.error, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: scheme.errorContainer.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            message,
+            maxLines: 8,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _resultView(BuildContext context, ScanResult r) {
+    final rows = <(String, String)>[
+      if (r.name.isNotEmpty) ('名称', r.name),
+      if (r.brand.isNotEmpty) ('品牌', r.brand),
+      if (r.category.isNotEmpty) ('分类', r.category),
+      ...r.details.entries.map((e) => (e.key, e.value)),
+      if (r.summary.isNotEmpty) ('摘要', r.summary),
+    ];
+    if (rows.isEmpty) {
+      return Text('模型未能从图片中提取到有效信息。',
+          style: Theme.of(context).textTheme.bodySmall);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (k, v) in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 64,
+                  child: Text(k,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(
+                              color:
+                                  Theme.of(context).colorScheme.outline)),
+                ),
+                Expanded(
+                  child: Text(v,
+                      style: Theme.of(context).textTheme.bodyMedium),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

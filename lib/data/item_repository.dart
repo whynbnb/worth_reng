@@ -390,6 +390,88 @@ class ItemRepository {
     }
   }
 
+  // ---------- LLM 配置（应用级） ----------
+
+  Stream<List<LlmConfig>> watchLlmConfigs() =>
+      (db.select(db.llmConfigs)..orderBy([(t) => OrderingTerm.desc(t.id)]))
+          .watch();
+
+  Future<List<LlmConfig>> getLlmConfigs() =>
+      (db.select(db.llmConfigs)..orderBy([(t) => OrderingTerm.desc(t.id)]))
+          .get();
+
+  Future<LlmConfig?> getActiveLlmConfig() async {
+    final rows = await (db.select(db.llmConfigs)
+          ..where((t) => t.isActive.equals(true)))
+        .get();
+    if (rows.isNotEmpty) return rows.first;
+    // 没有显式激活的配置时回退到第一套
+    final all = await getLlmConfigs();
+    return all.isEmpty ? null : all.first;
+  }
+
+  Future<int> saveLlmConfig({
+    int? id,
+    required String name,
+    required String baseUrl,
+    required String apiKey,
+    required String model,
+  }) async {
+    if (id == null) {
+      final configs = await getLlmConfigs();
+      final newId = await db.into(db.llmConfigs).insert(
+            LlmConfigsCompanion.insert(
+              name: name,
+              baseUrl: baseUrl,
+              apiKey: apiKey,
+              model: model,
+              // 首套配置自动激活
+              isActive: Value(configs.isEmpty),
+            ),
+          );
+      if (configs.isEmpty) await _unsetOtherActive(exclude: newId);
+      return newId;
+    }
+    await (db.update(db.llmConfigs)..where((t) => t.id.equals(id))).write(
+      LlmConfigsCompanion(
+        name: Value(name),
+        baseUrl: Value(baseUrl),
+        apiKey: Value(apiKey),
+        model: Value(model),
+      ),
+    );
+    return id;
+  }
+
+  Future<void> setActiveLlmConfig(int id) async {
+    await (db.update(db.llmConfigs)).write(
+      const LlmConfigsCompanion(isActive: Value(false)),
+    );
+    await (db.update(db.llmConfigs)..where((t) => t.id.equals(id))).write(
+      const LlmConfigsCompanion(isActive: Value(true)),
+    );
+  }
+
+  Future<void> _unsetOtherActive({required int exclude}) async {
+    await (db.update(db.llmConfigs)
+          ..where((t) => t.isActive.equals(true) & t.id.equals(exclude).not()))
+        .write(const LlmConfigsCompanion(isActive: Value(false)));
+  }
+
+  Future<void> deleteLlmConfig(int id) async {
+    final target = await (db.select(db.llmConfigs)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    await (db.delete(db.llmConfigs)..where((t) => t.id.equals(id))).go();
+    // 删除的是激活配置时，把剩余的第一套设为激活
+    if (target?.isActive ?? false) {
+      final rest = await getLlmConfigs();
+      if (rest.isNotEmpty) {
+        await setActiveLlmConfig(rest.first.id);
+      }
+    }
+  }
+
   // ---------- 统计 ----------
 
   Stream<Overview> watchOverview(int libraryId) {

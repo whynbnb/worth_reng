@@ -1,0 +1,267 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
+
+import '../data/database.dart';
+
+/// 图片识别结果（结构化）
+class ScanResult {
+  final String name;
+  final String brand;
+  final String category;
+  final String summary;
+
+  /// 其他结构化字段，如 {作者: ..., 出版社: ...}
+  final Map<String, String> details;
+
+  /// 模型原始回复（调试用）
+  final String raw;
+
+  const ScanResult({
+    required this.name,
+    required this.brand,
+    required this.category,
+    required this.summary,
+    required this.details,
+    required this.raw,
+  });
+
+  bool get isEmpty =>
+      name.isEmpty && brand.isEmpty && category.isEmpty && details.isEmpty;
+
+  /// 拼接 details 为一行文本，用于写入备注
+  String get detailsLine =>
+      details.entries.map((e) => '${e.key}：${e.value}').join('；');
+}
+
+/// 视觉 LLM 服务：OpenAI 兼容的 /chat/completions 接口。
+///
+/// - [testConfig]：连通性/视觉自检，发送一张内置测试图并验证回复
+/// - [scanImage]：识别物品图片，返回结构化信息
+class LlmService {
+  final http.Client client;
+
+  LlmService({http.Client? client}) : client = client ?? http.Client();
+
+  // ---------- URL ----------
+
+  /// 由 baseUrl 推导 chat completions 地址。
+  /// 兼容以下写法：
+  /// - https://api.openai.com/v1
+  /// - https://api.openai.com/v1/
+  /// - https://api.openai.com/v1/chat/completions
+  /// - https://host（无 /v1，自动补全）
+  static String chatUrl(String baseUrl) {
+    var url = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (url.endsWith('/chat/completions')) return url;
+    if (url.endsWith('/v1')) return '$url/chat/completions';
+    return '$url/v1/chat/completions';
+  }
+
+  // ---------- 请求 ----------
+
+  Map<String, dynamic> _payload(
+    LlmConfig config,
+    String prompt,
+    Uint8List? imageBytes, {
+    int maxTokens = 1024,
+  }) {
+    final content = <Map<String, dynamic>>[
+      {'type': 'text', 'text': prompt},
+      if (imageBytes != null)
+        {
+          'type': 'image_url',
+          'image_url': {
+            'url': 'data:image/jpeg;base64,${base64Encode(imageBytes)}',
+          },
+        },
+    ];
+    return {
+      'model': config.model,
+      'max_tokens': maxTokens,
+      'messages': [
+        {'role': 'user', 'content': content},
+      ],
+    };
+  }
+
+  Future<Map<String, dynamic>> _post(
+    LlmConfig config,
+    Map<String, dynamic> payload,
+  ) async {
+    final uri = Uri.parse(chatUrl(config.baseUrl));
+    final resp = await client
+        .post(
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ${config.apiKey}',
+          },
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 90));
+    if (resp.statusCode != 200) {
+      throw LlmException('HTTP ${resp.statusCode}：${_shortBody(resp.body)}');
+    }
+    final data = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+    if (data['error'] != null) {
+      throw LlmException('接口返回错误：$data');
+    }
+    return data;
+  }
+
+  String _extractText(Map<String, dynamic> data) {
+    final choices = data['choices'];
+    if (choices is! List || choices.isEmpty) {
+      throw LlmException('响应中没有 choices');
+    }
+    final message = (choices.first as Map)['message'] as Map;
+    final content = message['content'];
+    if (content is String && content.trim().isNotEmpty) return content.trim();
+    throw LlmException('模型回复为空');
+  }
+
+  String _shortBody(String body) {
+    final t = body.trim();
+    return t.length > 200 ? '${t.substring(0, 200)}…' : t;
+  }
+
+  // ---------- 视觉自检 ----------
+
+  /// 发送内置测试图并验证模型能否读出图中的文字。
+  /// 成功时返回模型回复文本；失败时抛 [LlmException]。
+  Future<String> testConfig(LlmConfig config, Uint8List testImage) async {
+    const prompt = '这张测试图片上印着什么英文单词和数字？请只回答图中的内容。';
+    final data = await _post(config, _payload(config, prompt, testImage));
+    return _extractText(data);
+  }
+
+  // ---------- 物品识别 ----------
+
+  static const _scanPrompt = '''
+你是物品信息识别助手。用户会给你一张实体物品的图片（如图书、电子产品、手办等）。
+请从图片中提取有价值的结构化信息，严格按以下 JSON 格式输出（不要输出其他任何文字）：
+{
+  "name": "物品名称",
+  "brand": "品牌（没有则为空字符串）",
+  "category": "分类关键词（如：图书、电子产品、手办模型、服饰鞋包、厨房用品）",
+  "summary": "一句话描述图片内容",
+  "details": { "作者": "...", "出版社": "..." }
+}
+规则：
+- details 的键不限于示例，提取图片上能看到的有价值字段（如图书的作者/出版社/ISBN、电子产品的型号等）
+- 只填写图中确实可见或可推断的信息，没有的字段用空字符串或空对象
+- 始终输出合法 JSON''';
+
+  /// 识别图片中的物品信息
+  Future<ScanResult> scanImage(LlmConfig config, Uint8List imageBytes) async {
+    final data = await _post(config, _payload(config, _scanPrompt, imageBytes));
+    final text = _extractText(data);
+    return parseScanResult(text);
+  }
+
+  /// 宽松解析模型返回的 JSON（容忍 ```json 代码块包裹等）
+  static ScanResult parseScanResult(String raw) {
+    var text = raw.trim();
+    // 去掉 markdown 代码围栏
+    final fence = RegExp(r'```(?:json)?\s*([\s\S]*?)```');
+    final m = fence.firstMatch(text);
+    if (m != null) text = m.group(1)!.trim();
+    // 截取第一个 { 到最后一个 }
+    final start = text.indexOf('{');
+    final end = text.lastIndexOf('}');
+    if (start < 0 || end <= start) {
+      return ScanResult(
+          name: '',
+          brand: '',
+          category: '',
+          summary: text,
+          details: const {},
+          raw: raw);
+    }
+    try {
+      final json = jsonDecode(text.substring(start, end + 1));
+      if (json is! Map) throw const FormatException('not a map');
+      String str(Object? v) => v is String ? v.trim() : '';
+      final details = <String, String>{};
+      final rawDetails = json['details'];
+      if (rawDetails is Map) {
+        rawDetails.forEach((k, v) {
+          final key = k.toString().trim();
+          final val = v.toString().trim();
+          if (key.isNotEmpty && val.isNotEmpty && val != 'null') {
+            details[key] = val;
+          }
+        });
+      }
+      return ScanResult(
+        name: str(json['name']),
+        brand: str(json['brand']),
+        category: str(json['category']),
+        summary: str(json['summary']),
+        details: details,
+        raw: raw,
+      );
+    } catch (_) {
+      // JSON 损坏：退化为纯文本摘要
+      return ScanResult(
+        name: '',
+        brand: '',
+        category: '',
+        summary: text,
+        details: const {},
+        raw: raw,
+      );
+    }
+  }
+
+  void close() => client.close();
+}
+
+class LlmException implements Exception {
+  final String message;
+  const LlmException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// 生成一张含文字「WORTH 2049」与色块的内置视觉测试图
+Uint8List buildTestImage() {
+  const w = 480, h = 320;
+  final image = img.Image(width: w, height: h);
+  img.fill(image, color: img.ColorRgb8(18, 32, 48));
+  // 装饰色块
+  img.fillRect(image,
+      x1: 24, y1: 24, x2: 128, y2: 128, color: img.ColorRgb8(230, 126, 34));
+  img.fillCircle(image,
+      x: 400, y: 80, radius: 48, color: img.ColorRgb8(46, 204, 113));
+  // 大字文字：验证模型 OCR 能力
+  img.drawString(
+    image,
+    'WORTH 2049',
+    font: img.arial24,
+    x: 70,
+    y: 190,
+    color: img.ColorRgb8(255, 255, 255),
+  );
+  img.drawString(
+    image,
+    visionTestTag,
+    font: img.arial14,
+    x: 70,
+    y: 232,
+    color: img.ColorRgb8(241, 196, 15),
+  );
+  final rnd = math.Random(42);
+  for (var i = 0; i < 60; i++) {
+    image.setPixel(
+        rnd.nextInt(w), rnd.nextInt(h), img.ColorRgb8(255, 255, 255));
+  }
+  return Uint8List.fromList(img.encodeJpg(image, quality: 90));
+}
+
+const String visionTestTag = 'LLM-VISION-TEST';

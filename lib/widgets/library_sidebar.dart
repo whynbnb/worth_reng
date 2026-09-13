@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../state/app_state.dart';
+import '../pages/settings_page.dart';
 import 'category_manager.dart';
 
 /// 库侧栏：桌面端常驻左侧面板 / 移动端抽屉（Drawer）共用。
@@ -115,16 +116,25 @@ class LibrarySidebar extends StatelessWidget {
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () {
-                      final lib = appState.current;
-                      if (lib == null) return;
                       CategoryManagerDialog.show(
                         context,
                         repository: repository,
-                        libraryId: lib.id,
+                        libraryId: appState.current!.id,
                       );
                     },
                     icon: const Icon(Icons.category_outlined, size: 18),
                     label: const Text('管理分类…'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) =>
+                            SettingsPage(repository: repository),
+                      ));
+                    },
+                    icon: const Icon(Icons.settings_outlined, size: 18),
+                    label: const Text('设置…'),
                   ),
                 ],
               ),
