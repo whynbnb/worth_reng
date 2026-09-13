@@ -41,7 +41,7 @@ void main() {
         libraryId: libraryId,
         categoryId: Value(await categoryByName(libraryId, category)),
         name: name,
-        price: 199.9,
+        price: const Value(199.9),
         purchaseDate: DateTime(2024, 1, 1),
       ),
     );
@@ -53,7 +53,7 @@ void main() {
     await repo.insertImage(
       id,
       PendingImage(
-        kind: ImageKind.promo,
+        tag: '宣传图',
         bytes: Uint8List.fromList([1, 2, 3]),
         thumb: Uint8List.fromList([4]),
       ),
@@ -69,7 +69,7 @@ void main() {
 
     final images = await repo.listImages(id);
     expect(images, hasLength(1));
-    expect(images.single.kind, ImageKind.promo);
+    expect(images.single.tag, '宣传图');
     expect(images.single.bytes, [1, 2, 3]);
   });
 
@@ -79,7 +79,7 @@ void main() {
     await repo.insertImage(
       id,
       PendingImage(
-        kind: ImageKind.arrival,
+        tag: '到手实拍',
         bytes: Uint8List.fromList([9]),
         thumb: Uint8List.fromList([8]),
       ),

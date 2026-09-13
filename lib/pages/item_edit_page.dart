@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
@@ -9,6 +11,7 @@ import '../services/llm_service.dart';
 import '../utils/breakpoints.dart';
 import '../utils/format.dart';
 import '../widgets/category_manager.dart';
+import '../widgets/image_viewer.dart';
 
 class ItemEditPage extends StatefulWidget {
   final Item? item; // null 表示新增
@@ -32,7 +35,9 @@ class _ItemEditPageState extends State<ItemEditPage> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _brand = TextEditingController();
+  final _originalPrice = TextEditingController();
   final _price = TextEditingController();
+  final _lowestPrice = TextEditingController();
   final _notes = TextEditingController();
 
   List<Category> _categories = [];
@@ -56,7 +61,9 @@ class _ItemEditPageState extends State<ItemEditPage> {
     if (item != null) {
       _name.text = item.name;
       _brand.text = item.brand ?? '';
-      _price.text = item.price.toStringAsFixed(2);
+      _originalPrice.text = _fmtPrice(item.originalPrice);
+      _price.text = _fmtPrice(item.price);
+      _lowestPrice.text = _fmtPrice(item.lowestPrice);
       _notes.text = item.notes ?? '';
       _selectedCategoryId = item.categoryId;
       _imagesLoading = true;
@@ -69,21 +76,43 @@ class _ItemEditPageState extends State<ItemEditPage> {
   void dispose() {
     _name.dispose();
     _brand.dispose();
+    _originalPrice.dispose();
     _price.dispose();
+    _lowestPrice.dispose();
     _notes.dispose();
     _llm.close();
     super.dispose();
   }
 
-  // ---------- AI 识别 ----------
+  /// 金额转文本：整数值不带小数，null 为空
+  static String _fmtPrice(double? v) {
+    if (v == null) return '';
+    return v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+  }
 
-  /// 对图片运行视觉 LLM 识别，弹出结果对话框；
-  /// 确认后回填表单（名称/品牌/分类/备注）。
-  Future<void> _scanImage(PendingImage image) async {
+  // ---------- AI 快速录入 ----------
+
+  /// 拍照 / 选图 → 照片先加入图片列表（拍摄的照片可存为图片之一），
+  /// 再交给视觉 LLM 识别，回填表单（名称/品牌/分类/备注）。
+  Future<void> _quickScan({required bool fromCamera}) async {
+    final picked = fromCamera
+        ? await ImageService().capture()
+        : await ImageService().pick();
+    if (picked == null) {
+      if (fromCamera) _toast('当前平台不支持拍照，可改用「选图识别」');
+      return;
+    }
+    final image = PendingImage(
+      bytes: picked.full,
+      thumb: picked.thumb,
+      fileName: picked.fileName,
+      takenAt: DateTime.now(),
+    );
+    setState(() => _images.add(image));
     final config = await widget.repository.getActiveLlmConfig();
     if (!mounted) return;
     if (config == null) {
-      _toast('尚未配置视觉模型，请先到「设置…」添加');
+      _toast('照片已添加；尚未配置视觉模型，可到「设置…」添加后重试');
       return;
     }
     final result = await showDialog<ScanResult>(
@@ -99,11 +128,58 @@ class _ItemEditPageState extends State<ItemEditPage> {
     _applyScan(result);
   }
 
+  /// 「AI 快速录入」入口卡片
+  Widget _quickEntryCard() {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            Icon(Icons.auto_awesome, size: 20, color: scheme.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('AI 快速录入',
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  Text('拍照或选一张图，自动填写名称、品牌、分类等',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.outline)),
+                ],
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => _quickScan(fromCamera: true),
+              icon: const Icon(Icons.photo_camera_outlined, size: 18),
+              label: const Text('拍照'),
+            ),
+            const SizedBox(width: 4),
+            TextButton.icon(
+              onPressed: () => _quickScan(fromCamera: false),
+              icon: const Icon(Icons.image_outlined, size: 18),
+              label: const Text('选图'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _applyScan(ScanResult result) {
     setState(() {
       // 名称：识别结果非空且当前为空/占位时直接填，否则询问覆盖
       if (result.name.isNotEmpty) _name.text = result.name;
       if (result.brand.isNotEmpty) _brand.text = result.brand;
+      // 价格：图中可见的原价/定价
+      if (result.originalPrice != null) {
+        _originalPrice.text = _fmtPrice(result.originalPrice);
+      }
+      if (result.price != null) {
+        _price.text = _fmtPrice(result.price);
+      }
       // 分类：匹配本库分类（精确名/包含关系）
       final matched = _matchCategory(result.category);
       if (matched != null) _selectedCategoryId = matched;
@@ -137,6 +213,15 @@ class _ItemEditPageState extends State<ItemEditPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  /// 价格字段校验：可留空，填了必须是合法非负数字
+  static String? _optionalPrice(String? v) {
+    final t = v?.trim() ?? '';
+    if (t.isEmpty) return null;
+    final p = double.tryParse(t);
+    if (p == null || p < 0) return '请输入有效价格';
+    return null;
+  }
+
   Future<void> _loadCategories() async {
     final list = await widget.repository.getCategories(widget.libraryId);
     if (!mounted) return;
@@ -157,10 +242,10 @@ class _ItemEditPageState extends State<ItemEditPage> {
       _images = rows
           .map((r) => PendingImage(
                 id: r.id,
-                kind: r.kind,
                 bytes: r.bytes,
                 thumb: r.thumb,
                 fileName: r.fileName,
+                tag: r.tag,
                 caption: r.caption,
                 takenAt: r.takenAt,
                 sortOrder: r.sortOrder,
@@ -185,6 +270,8 @@ class _ItemEditPageState extends State<ItemEditPage> {
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: [
+                _quickEntryCard(),
+                const SizedBox(height: 12),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final compact =
@@ -219,24 +306,8 @@ class _ItemEditPageState extends State<ItemEditPage> {
                   )
                 else ...[
                   ImageSection(
-                    kind: ImageKind.promo,
                     images: _images,
                     onChanged: () => setState(() {}),
-                    onScan: _scanImage,
-                  ),
-                  const SizedBox(height: 12),
-                  ImageSection(
-                    kind: ImageKind.arrival,
-                    images: _images,
-                    onChanged: () => setState(() {}),
-                    onScan: _scanImage,
-                  ),
-                  const SizedBox(height: 12),
-                  ImageSection(
-                    kind: ImageKind.status,
-                    images: _images,
-                    onChanged: () => setState(() {}),
-                    onScan: _scanImage,
                   ),
                 ],
                 const SizedBox(height: 96),
@@ -343,21 +414,58 @@ class _ItemEditPageState extends State<ItemEditPage> {
               ],
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _price,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: '价格（元）*',
-                prefixText: '¥ ',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) {
-                final p = double.tryParse(v?.trim() ?? '');
-                if (p == null || p < 0) return '请输入有效价格';
-                return null;
-              },
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _originalPrice,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: '原价',
+                      prefixText: '¥ ',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: _optionalPrice,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextFormField(
+                    controller: _price,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: '买入价',
+                      prefixText: '¥ ',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: _optionalPrice,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextFormField(
+                    controller: _lowestPrice,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: '最低价',
+                      prefixText: '¥ ',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: _optionalPrice,
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: 4),
+            Text('价格均可选填：原价 / 买入价 / 最低价',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.outline)),
             const SizedBox(height: 12),
             TextFormField(
               controller: _notes,
@@ -468,7 +576,14 @@ class _ItemEditPageState extends State<ItemEditPage> {
     }
     setState(() => _saving = true);
     try {
-      final price = double.tryParse(_price.text.trim()) ?? 0;
+      double? parsePrice(TextEditingController c) {
+        final t = c.text.trim();
+        return t.isEmpty ? null : double.tryParse(t);
+      }
+
+      final originalPrice = parsePrice(_originalPrice);
+      final price = parsePrice(_price);
+      final lowestPrice = parsePrice(_lowestPrice);
       if (widget.item == null) {
         final id = await widget.repository.insertItem(
           ItemsCompanion.insert(
@@ -476,7 +591,9 @@ class _ItemEditPageState extends State<ItemEditPage> {
           categoryId: Value(_selectedCategoryId),
           name: _name.text.trim(),
           brand: Value(_brand.text.trim().isEmpty ? null : _brand.text.trim()),
-          price: price,
+          originalPrice: Value(originalPrice),
+          price: Value(price),
+          lowestPrice: Value(lowestPrice),
           purchaseDate: _purchaseDate,
           discardDate: Value(_stillInUse ? null : _discardDate),
           stillInUse: Value(_stillInUse),
@@ -488,7 +605,9 @@ class _ItemEditPageState extends State<ItemEditPage> {
           name: _name.text.trim(),
           categoryId: Value(_selectedCategoryId),
           brand: Value(_brand.text.trim().isEmpty ? null : _brand.text.trim()),
-          price: price,
+          originalPrice: Value(originalPrice),
+          price: Value(price),
+          lowestPrice: Value(lowestPrice),
           purchaseDate: _purchaseDate,
           discardDate: Value(_stillInUse ? null : _discardDate),
           stillInUse: _stillInUse,
@@ -513,27 +632,45 @@ class _ItemEditPageState extends State<ItemEditPage> {
 
 // ---------- 图片编辑区 ----------
 
+/// 任意数量的图片平铺展示；
+/// 每张图可设置可选标签（tag）与备注（caption）。
 class ImageSection extends StatelessWidget {
-  final ImageKind kind;
   final List<PendingImage> images;
   final VoidCallback onChanged;
-  final void Function(PendingImage image)? onScan;
 
   const ImageSection({
     super.key,
-    required this.kind,
     required this.images,
     required this.onChanged,
-    this.onScan,
   });
 
-  List<PendingImage> get _list =>
-      images.where((e) => e.kind == kind).toList(growable: false);
+  Future<void> _addFromCamera(BuildContext context) async {
+    final p = await ImageService().capture();
+    if (p == null) return;
+    images.add(PendingImage(
+      bytes: p.full,
+      thumb: p.thumb,
+      fileName: p.fileName,
+      takenAt: DateTime.now(),
+    ));
+    onChanged();
+  }
+
+  Future<void> _addFromGallery(BuildContext context) async {
+    final picked = await ImageService().pickMultiple();
+    if (picked.isEmpty) return;
+    images.addAll(picked
+        .map((p) => PendingImage(
+              bytes: p.full,
+              thumb: p.thumb,
+              fileName: p.fileName,
+            )));
+    onChanged();
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final list = _list;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -542,32 +679,39 @@ class ImageSection extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(kind.label,
+                Text('图片',
                     style: Theme.of(context)
                         .textTheme
                         .titleSmall
                         ?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(width: 6),
-                Text('${list.length} 张',
+                Text('${images.length} 张',
                     style: Theme.of(context)
                         .textTheme
                         .bodySmall
                         ?.copyWith(color: scheme.outline)),
                 const Spacer(),
                 TextButton.icon(
-                  onPressed: () => _add(context),
-                  icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-                  label: const Text('添加'),
+                  onPressed: () => _addFromCamera(context),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: const Text('拍照'),
+                ),
+                const SizedBox(width: 4),
+                TextButton.icon(
+                  onPressed: () => _addFromGallery(context),
+                  icon: const Icon(Icons.add_photo_alternate_outlined,
+                      size: 18),
+                  label: const Text('选图'),
                 ),
               ],
             ),
-            Text(kind.hint,
+            Text('点击照片可添加标签与备注；长按预览大图',
                 style: Theme.of(context)
                     .textTheme
                     .bodySmall
                     ?.copyWith(color: scheme.outline)),
             const SizedBox(height: 8),
-            if (list.isEmpty)
+            if (images.isEmpty)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 20),
@@ -576,7 +720,7 @@ class ImageSection extends StatelessWidget {
                   color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 ),
                 child: Text(
-                  '还没有${kind.label}，点击「添加」选择图片',
+                  '还没有图片，点击「拍照」或「选图」添加',
                   textAlign: TextAlign.center,
                   style: Theme.of(context)
                       .textTheme
@@ -588,7 +732,9 @@ class ImageSection extends StatelessWidget {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: [for (final e in list) _thumb(context, e)],
+                children: [
+                  for (final (i, e) in images.indexed) _thumb(context, i, e),
+                ],
               ),
           ],
         ),
@@ -596,58 +742,97 @@ class ImageSection extends StatelessWidget {
     );
   }
 
-  Future<void> _add(BuildContext context) async {
-    final picked = await ImageService().pickMultiple();
-    if (picked.isEmpty) return;
-    images.addAll(picked
-        .map((p) => PendingImage(kind: kind, bytes: p.full, thumb: p.thumb, fileName: p.fileName)));
-    onChanged();
+  /// 图片标注文本：#标签 + 备注
+  static String _annotation(PendingImage e) {
+    final parts = <String>[
+      if (e.tag != null && e.tag!.isNotEmpty) '#${e.tag}',
+      if (e.caption != null && e.caption!.isNotEmpty) e.caption!,
+    ];
+    return parts.join('  ');
   }
 
-  Widget _thumb(BuildContext context, PendingImage image) {
+  /// 点击缩略图预览大图（带标注）
+  void _preview(BuildContext context, int index) {
+    ImageViewer.show(
+      context,
+      images:
+          images.map<Uint8List>((e) => e.bytes).toList(growable: false),
+      captions:
+          images.map((e) => _annotation(e)).toList(growable: false),
+      initialIndex: index.clamp(0, images.length - 1),
+    );
+  }
+
+  Widget _thumb(BuildContext context, int index, PendingImage image) {
     return SizedBox(
       width: 96,
       height: 96,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.memory(image.thumb, fit: BoxFit.cover),
+          // 点击：编辑图片标注；长按：预览大图
+          GestureDetector(
+            onTap: () => _editMeta(context, image),
+            onLongPress: () => _preview(context, index),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.memory(image.thumb, fit: BoxFit.cover),
+            ),
           ),
+          // 图片标签（左上角）
+          if (image.tag != null && image.tag!.isNotEmpty)
+            Positioned(
+              top: 0,
+              left: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 5, vertical: 2),
+                decoration: const BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(8),
+                    bottomRight: Radius.circular(8),
+                  ),
+                ),
+                child: Text(
+                  image.tag!,
+                  style:
+                      const TextStyle(color: Colors.white, fontSize: 10),
+                ),
+              ),
+            ),
+          // 图片备注（底部文字条）
+          if (image.caption != null && image.caption!.isNotEmpty)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                color: Colors.black54,
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+                child: Text(
+                  image.caption!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 10),
+                ),
+              ),
+            ),
+          // 移除（右上角，带足够的触控热区）
           Positioned(
-            top: 2,
-            right: 2,
+            top: 0,
+            right: 0,
             child: InkWell(
               onTap: () => _remove(image),
-              child: CircleAvatar(
-                radius: 11,
-                backgroundColor: Colors.black54,
-                child: Icon(Icons.close, size: 14, color: Colors.white),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 2,
-            right: 2,
-            child: InkWell(
-              onTap: () => _editMeta(context, image),
-              child: CircleAvatar(
-                radius: 11,
-                backgroundColor: Colors.black54,
-                child: Icon(Icons.edit_outlined, size: 13, color: Colors.white),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 2,
-            left: 2,
-            child: InkWell(
-              onTap: () => onScan?.call(image),
-              child: CircleAvatar(
-                radius: 11,
-                backgroundColor: Colors.black54,
-                child: Icon(Icons.auto_awesome, size: 13, color: Colors.white),
+              customBorder: const CircleBorder(),
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: CircleAvatar(
+                  radius: 11,
+                  backgroundColor: Colors.black54,
+                  child: Icon(Icons.close, size: 14, color: Colors.white),
+                ),
               ),
             ),
           ),
@@ -661,46 +846,73 @@ class ImageSection extends StatelessWidget {
     onChanged();
   }
 
+  /// 编辑单张图片的标签 / 备注 / 拍摄时间
   Future<void> _editMeta(BuildContext context, PendingImage image) async {
-    final controller = TextEditingController(text: image.caption ?? '');
+    final tagController = TextEditingController(text: image.tag ?? '');
+    final captionController =
+        TextEditingController(text: image.caption ?? '');
     DateTime? takenAt = image.takenAt;
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('图片信息'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: controller,
-                decoration: const InputDecoration(
-                  labelText: '说明（可选）',
-                  hintText: '如：屏幕起泡了 / 用了三年还很新',
-                  border: OutlineInputBorder(),
+          title: const Text('图片标注'),
+          content: SizedBox(
+            width: 320,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: tagController,
+                  decoration: const InputDecoration(
+                    labelText: '图片标签（可选）',
+                    hintText: '如：宣传图 / 到手实拍 / 状态图',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.photo_camera_outlined),
-                title: const Text('拍摄时间'),
-                subtitle: Text(formatDate(takenAt)),
-                trailing: IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () => setDialogState(() => takenAt = null),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final t in kImageTagSuggestions)
+                      ActionChip(
+                        label: Text(t, style: const TextStyle(fontSize: 12)),
+                        onPressed: () => tagController.text = t,
+                      ),
+                  ],
                 ),
-                onTap: () async {
-                  final d = await showDatePicker(
-                    context: context,
-                    initialDate: takenAt ?? DateTime.now(),
-                    firstDate: DateTime(1950),
-                    lastDate: DateTime.now().add(const Duration(days: 1)),
-                  );
-                  if (d != null) setDialogState(() => takenAt = d);
-                },
-              ),
-            ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: captionController,
+                  decoration: const InputDecoration(
+                    labelText: '图片备注（可选）',
+                    hintText: '只描述这张照片，如：屏幕起泡了',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.photo_camera_outlined),
+                  title: const Text('拍摄时间'),
+                  subtitle: Text(formatDate(takenAt)),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () => setDialogState(() => takenAt = null),
+                  ),
+                  onTap: () async {
+                    final d = await showDatePicker(
+                      context: context,
+                      initialDate: takenAt ?? DateTime.now(),
+                      firstDate: DateTime(1950),
+                      lastDate: DateTime.now().add(const Duration(days: 1)),
+                    );
+                    if (d != null) setDialogState(() => takenAt = d);
+                  },
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -716,19 +928,27 @@ class ImageSection extends StatelessWidget {
     if (result != true) return;
     final idx = images.indexOf(image);
     if (idx >= 0) {
-      images[idx] = image.copyWith(
-        caption: controller.text.trim().isEmpty ? null : controller.text.trim(),
+      images[idx] = PendingImage(
+        id: image.id,
+        bytes: image.bytes,
+        thumb: image.thumb,
+        fileName: image.fileName,
+        tag: tagController.text.trim().isEmpty ? null : tagController.text.trim(),
+        caption: captionController.text.trim().isEmpty
+            ? null
+            : captionController.text.trim(),
         takenAt: takenAt,
+        sortOrder: image.sortOrder,
       );
       onChanged();
     }
   }
 }
 
-
 /// AI 识别对话框：调用视觉 LLM 扫描图片，展示结构化结果。
-/// 返回 [ScanResult]（点「应用到表单」时）或 null（取消）。
-class _ScanDialog extends StatelessWidget {
+/// 点「填入表单」返回 [ScanResult]；点「取消」返回 null；
+/// 失败或对结果不满意时均可点「重试」。
+class _ScanDialog extends StatefulWidget {
   final LlmService llm;
   final LlmConfig config;
   final PendingImage image;
@@ -740,7 +960,66 @@ class _ScanDialog extends StatelessWidget {
   });
 
   @override
+  State<_ScanDialog> createState() => _ScanDialogState();
+}
+
+class _ScanDialogState extends State<_ScanDialog> {
+  ScanResult? _result;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _scan();
+  }
+
+  Future<void> _scan() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _result = null;
+    });
+    try {
+      final r = await widget.llm.scanImage(widget.config, widget.image.bytes);
+      if (!mounted) return;
+      setState(() {
+        _result = r;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    Widget body;
+    if (_loading) {
+      body = const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('正在调用视觉模型识别图片…'),
+          ],
+        ),
+      );
+    } else if (_error != null) {
+      body = _errorView(context, _error!);
+    } else {
+      body = _resultView(context, _result!);
+    }
+
+    final result = _result;
+    final canApply = !_loading && result != null && !result.isEmpty;
+
     return AlertDialog(
       title: const Row(
         children: [
@@ -750,34 +1029,25 @@ class _ScanDialog extends StatelessWidget {
         ],
       ),
       content: SizedBox(
-        width: 380,
-        child: FutureBuilder<ScanResult>(
-          future: llm.scanImage(config, image.bytes),
-          builder: (context, snap) {
-            if (snap.hasError) {
-              return _errorView(context, snap.error.toString());
-            }
-            if (!snap.hasData) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text('正在调用视觉模型识别图片…'),
-                  ],
-                ),
-              );
-            }
-            return _resultView(context, snap.data!);
-          },
-        ),
+        width: double.maxFinite,
+        child: SingleChildScrollView(child: body),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, null),
           child: const Text('取消'),
+        ),
+        if (!_loading)
+          TextButton.icon(
+            onPressed: _scan,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('重试'),
+          ),
+        FilledButton.icon(
+          onPressed:
+              canApply ? () => Navigator.pop(context, result) : null,
+          icon: const Icon(Icons.check, size: 18),
+          label: const Text('填入表单'),
         ),
       ],
     );
@@ -794,7 +1064,8 @@ class _ScanDialog extends StatelessWidget {
             Icon(Icons.error_outline, color: scheme.error, size: 20),
             const SizedBox(width: 8),
             Text('识别失败',
-                style: TextStyle(color: scheme.error, fontWeight: FontWeight.bold)),
+                style: TextStyle(
+                    color: scheme.error, fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 8),
@@ -821,11 +1092,13 @@ class _ScanDialog extends StatelessWidget {
       if (r.name.isNotEmpty) ('名称', r.name),
       if (r.brand.isNotEmpty) ('品牌', r.brand),
       if (r.category.isNotEmpty) ('分类', r.category),
+      if (r.originalPrice != null) ('原价', formatMoney(r.originalPrice!)),
+      if (r.price != null) ('售价', formatMoney(r.price!)),
       ...r.details.entries.map((e) => (e.key, e.value)),
       if (r.summary.isNotEmpty) ('摘要', r.summary),
     ];
     if (rows.isEmpty) {
-      return Text('模型未能从图片中提取到有效信息。',
+      return Text('模型未能从图片中提取到有效信息，可点「重试」再试一次。',
           style: Theme.of(context).textTheme.bodySmall);
     }
     return Column(

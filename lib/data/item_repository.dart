@@ -59,31 +59,36 @@ class CategoryStat {
 /// 待入库的图片（编辑页内存态）
 class PendingImage {
   final int? id; // 已存在于数据库中的图片
-  final ImageKind kind;
   final Uint8List bytes;
   final Uint8List thumb;
   final String? fileName;
+
+  /// 可选标签（如「宣传图」「到手实拍」「状态图」）
+  final String? tag;
+
+  /// 备注
   final String? caption;
   final DateTime? takenAt;
   final int sortOrder;
 
   const PendingImage({
-    required this.kind,
     required this.bytes,
     required this.thumb,
     this.id,
     this.fileName,
+    this.tag,
     this.caption,
     this.takenAt,
     this.sortOrder = 0,
   });
 
-  PendingImage copyWith({String? caption, DateTime? takenAt}) => PendingImage(
+  PendingImage copyWith({String? tag, String? caption, DateTime? takenAt}) =>
+      PendingImage(
         id: id,
-        kind: kind,
         bytes: bytes,
         thumb: thumb,
         fileName: fileName,
+        tag: tag ?? this.tag,
         caption: caption ?? this.caption,
         takenAt: takenAt ?? this.takenAt,
         sortOrder: sortOrder,
@@ -311,7 +316,6 @@ class ItemRepository {
     return (db.select(db.itemImages)
           ..where((t) => t.itemId.equals(itemId))
           ..orderBy([
-            (t) => OrderingTerm.asc(t.kind),
             (t) => OrderingTerm.asc(t.sortOrder),
             (t) => OrderingTerm.asc(t.id),
           ]))
@@ -323,7 +327,6 @@ class ItemRepository {
     return (db.select(db.itemImages)
           ..where((t) => t.itemId.equals(itemId))
           ..orderBy([
-            (t) => OrderingTerm.asc(t.kind),
             (t) => OrderingTerm.asc(t.sortOrder),
             (t) => OrderingTerm.asc(t.id),
           ]))
@@ -335,7 +338,6 @@ class ItemRepository {
     return (db.select(db.itemImages)
           ..where((t) => t.itemId.equals(itemId))
           ..orderBy([
-            (t) => OrderingTerm.asc(t.kind),
             (t) => OrderingTerm.asc(t.sortOrder),
             (t) => OrderingTerm.asc(t.id),
           ])
@@ -347,10 +349,10 @@ class ItemRepository {
   Future<int> insertImage(int itemId, PendingImage p) {
     return db.into(db.itemImages).insert(ItemImagesCompanion.insert(
           itemId: itemId,
-          kind: p.kind,
           bytes: p.bytes,
           thumb: p.thumb,
           fileName: Value(p.fileName),
+          tag: Value(p.tag),
           caption: Value(p.caption),
           takenAt: Value(p.takenAt),
           sortOrder: Value(p.sortOrder),
@@ -361,9 +363,10 @@ class ItemRepository {
       (db.delete(db.itemImages)..where((t) => t.id.equals(imageId))).go();
 
   Future<void> updateImageMeta(int imageId,
-      {String? caption, DateTime? takenAt}) {
+      {String? tag, String? caption, DateTime? takenAt}) {
     return (db.update(db.itemImages)..where((t) => t.id.equals(imageId)))
         .write(ItemImagesCompanion(
+      tag: tag == null ? const Value.absent() : Value(tag),
       caption: caption == null ? const Value.absent() : Value(caption),
       takenAt: takenAt == null ? const Value.absent() : Value(takenAt),
     ));
@@ -378,10 +381,10 @@ class ItemRepository {
       await insertImage(
         itemId,
         PendingImage(
-          kind: p.kind,
           bytes: p.bytes,
           thumb: p.thumb,
           fileName: p.fileName,
+          tag: p.tag,
           caption: p.caption,
           takenAt: p.takenAt,
           sortOrder: i++,

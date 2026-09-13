@@ -35,7 +35,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
       name: '《三体（全集）》',
       categoryId: Value(catMap['图书']!),
       brand: const Value('重庆出版社'),
-      price: 168,
+      price: const Value(168),
       purchaseDate: DateTime(2022, 3, 15),
       notes: const Value('看完一遍，还会再读'),
     ),
@@ -44,7 +44,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
       name: 'Kindle Paperwhite 5',
       categoryId: Value(catMap['电子产品']!),
       brand: const Value('Amazon'),
-      price: 998,
+      price: const Value(998),
       purchaseDate: DateTime(2021, 6, 1),
       discardDate: Value(DateTime(2025, 8, 20)),
       stillInUse: const Value(false),
@@ -55,7 +55,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
       name: '初音未来 1/7 手办',
       categoryId: Value(catMap['手办模型']!),
       brand: const Value('Good Smile'),
-      price: 699,
+      price: const Value(699),
       purchaseDate: DateTime(2023, 2, 14),
       notes: const Value('绝版了，值得收藏'),
     ),
@@ -64,7 +64,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
       name: 'Keychron K2 机械键盘',
       categoryId: Value(catMap['电子产品']!),
       brand: const Value('Keychron'),
-      price: 499,
+      price: const Value(499),
       purchaseDate: DateTime(2022, 11, 1),
       notes: const Value('茶轴，手感很好'),
     ),
@@ -73,7 +73,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
       name: '跑鞋 Gel-Kayano 28',
       categoryId: Value(catMap['运动户外']!),
       brand: const Value('ASICS'),
-      price: 649,
+      price: const Value(649),
       purchaseDate: DateTime(2024, 4, 1),
       discardDate: Value(DateTime(2025, 6, 1)),
       stillInUse: const Value(false),
@@ -84,7 +84,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
       name: '漫画《20世纪少年》全套',
       categoryId: Value(catMap['图书']!),
       brand: const Value('东立'),
-      price: 560,
+      price: const Value(560),
       purchaseDate: DateTime(2021, 1, 1),
       discardDate: Value(DateTime(2023, 1, 1)),
       stillInUse: const Value(false),
@@ -95,7 +95,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
       name: '保温杯',
       categoryId: Value(catMap['厨房用品']!),
       brand: const Value('膳魔师'),
-      price: 159,
+      price: const Value(159),
       purchaseDate: DateTime(2025, 10, 1),
     ),
     ItemsCompanion.insert(
@@ -103,7 +103,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
       name: '头戴式降噪耳机',
       categoryId: Value(catMap['电子产品']!),
       brand: const Value('Sony'),
-      price: 2399,
+      price: const Value(2399),
       purchaseDate: DateTime(2024, 11, 11),
       notes: const Value('通勤神器'),
     ),
@@ -119,27 +119,25 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
 
     // 每件物品：1 张宣传图 + 1 张到手实拍；部分再加 1 张状态图
     final hue = (i * 47) % 360.0;
-    await _insertGenerated(
-        db, itemId, ImageKind.promo, '商品宣传图', hue, 0.45, 0.62);
-    await _insertGenerated(
-        db, itemId, ImageKind.arrival, '开箱实拍', hue, 0.35, 0.42);
+    await _insertGenerated(db, itemId, '宣传图', null, hue, 0.45, 0.62);
+    await _insertGenerated(db, itemId, '到手实拍', null, hue, 0.35, 0.42);
     if (i % 3 == 0) {
       await _insertGenerated(
-          db, itemId, ImageKind.status, '使用一年后', hue, 0.25, 0.55);
+          db, itemId, '状态图', '使用一年后', hue, 0.25, 0.55);
     }
   }
 }
 
-Future<void> _insertGenerated(AppDatabase db, int itemId, ImageKind kind,
-    String label, double hue, double sat, double light) async {
+Future<void> _insertGenerated(AppDatabase db, int itemId, String? tag,
+    String? caption, double hue, double sat, double light) async {
   final full = _generatePlaceholder(800, 600, hue, sat, light);
   final thumb = _generatePlaceholder(320, 240, hue, sat, light);
   await db.into(db.itemImages).insert(ItemImagesCompanion.insert(
         itemId: itemId,
-        kind: kind,
         bytes: Uint8List.fromList(img.encodeJpg(full, quality: 85)),
         thumb: Uint8List.fromList(img.encodeJpg(thumb, quality: 70)),
-        caption: Value(kind == ImageKind.status ? label : null),
+        tag: Value(tag),
+        caption: Value(caption),
         sortOrder: const Value(0),
       ));
 }

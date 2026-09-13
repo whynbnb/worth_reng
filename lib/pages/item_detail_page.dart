@@ -77,7 +77,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                   const SizedBox(height: 12),
                   _actionBar(scheme),
                   const SizedBox(height: 12),
-                  ...ImageKind.values.map((k) => _section(k, images, snap)),
+                  _imagesSection(images),
                 ],
               ),
             ),
@@ -106,7 +106,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    formatMoney(_item.price),
+                    _priceDisplay(),
                     style: Theme.of(context)
                         .textTheme
                         .headlineSmall
@@ -130,6 +130,12 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         ),
       ),
     );
+  }
+
+  /// 头部大字价格：买入价优先，其次原价、最低价
+  String _priceDisplay() {
+    final p = _item.price ?? _item.originalPrice ?? _item.lowestPrice;
+    return p == null ? '未记录价格' : formatMoney(p);
   }
 
   Widget _statusChip() {
@@ -158,6 +164,11 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           children: [
             _row('购入时间', formatDate(_item.purchaseDate)),
             _row('丢弃时间', formatDate(_item.discardDate)),
+            if (_item.originalPrice != null)
+              _row('原价', formatMoney(_item.originalPrice!)),
+            if (_item.price != null) _row('买入价', formatMoney(_item.price!)),
+            if (_item.lowestPrice != null)
+              _row('最低价', formatMoney(_item.lowestPrice!)),
             if (_category != null) _row('分类', _category!.name),
             if (_item.brand != null && _item.brand!.trim().isNotEmpty)
               _row('品牌', _item.brand!),
@@ -226,12 +237,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
   // ---------- 图片 ----------
 
-  List<ItemImage> _ofKind(List<ItemImage> all, ImageKind kind) =>
-      all.where((e) => e.kind == kind).toList();
-
-  Widget _section(ImageKind kind, List<ItemImage> all,
-      AsyncSnapshot<List<ItemImage>> snap) {
-    final list = _ofKind(all, kind);
+  Widget _imagesSection(List<ItemImage> all) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -240,13 +246,13 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
           children: [
             Row(
               children: [
-                Text(kind.label,
+                Text('图片',
                     style: Theme.of(context)
                         .textTheme
                         .titleSmall
                         ?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(width: 6),
-                Text('${list.length} 张',
+                Text('${all.length} 张',
                     style: Theme.of(context)
                         .textTheme
                         .bodySmall
@@ -254,12 +260,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                             color: Theme.of(context).colorScheme.outline)),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(kind.hint,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline)),
             const SizedBox(height: 8),
-            if (list.isEmpty)
+            if (all.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
@@ -268,7 +270,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 ),
               )
             else
-              _gallery(list),
+              _gallery(all),
           ],
         ),
       ),
@@ -319,6 +321,27 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             fit: StackFit.expand,
             children: [
               Image.memory(image.thumb, fit: BoxFit.cover, gaplessPlayback: true),
+              if (image.tag != null && image.tag!.isNotEmpty)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 5, vertical: 2),
+                    decoration: const BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(8),
+                        bottomRight: Radius.circular(8),
+                      ),
+                    ),
+                    child: Text(
+                      image.tag!,
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 10),
+                    ),
+                  ),
+                ),
               if (image.caption != null && image.caption!.isNotEmpty)
                 Positioned(
                   left: 0,
@@ -347,8 +370,16 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   void _openViewer(List<ItemImage> list, ItemImage current) {
     final images =
         list.map<Uint8List>((e) => e.bytes).toList(growable: false);
+    String annotation(ItemImage e) {
+      final parts = <String>[
+        if (e.tag != null && e.tag!.isNotEmpty) '#${e.tag}',
+        if (e.caption != null && e.caption!.isNotEmpty) e.caption!,
+      ];
+      return parts.join('  ');
+    }
+
     final captions =
-        list.map((e) => e.caption ?? '').toList(growable: false);
+        list.map((e) => annotation(e)).toList(growable: false);
     ImageViewer.show(
       context,
       images: images,

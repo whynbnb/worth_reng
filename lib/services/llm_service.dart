@@ -14,6 +14,12 @@ class ScanResult {
   final String category;
   final String summary;
 
+  /// 图中可见的原价 / 定价（如有）
+  final double? originalPrice;
+
+  /// 图中可见的当前售价 / 标价（如有）
+  final double? price;
+
   /// 其他结构化字段，如 {作者: ..., 出版社: ...}
   final Map<String, String> details;
 
@@ -25,12 +31,20 @@ class ScanResult {
     required this.brand,
     required this.category,
     required this.summary,
+    this.originalPrice,
+    this.price,
     required this.details,
     required this.raw,
   });
 
   bool get isEmpty =>
-      name.isEmpty && brand.isEmpty && category.isEmpty && details.isEmpty;
+      name.isEmpty &&
+      brand.isEmpty &&
+      category.isEmpty &&
+      summary.isEmpty &&
+      originalPrice == null &&
+      price == null &&
+      details.isEmpty;
 
   /// 拼接 details 为一行文本，用于写入备注
   String get detailsLine =>
@@ -148,13 +162,26 @@ class LlmService {
   "name": "物品名称",
   "brand": "品牌（没有则为空字符串）",
   "category": "分类关键词（如：图书、电子产品、手办模型、服饰鞋包、厨房用品）",
+  "original_price": 图中原价/定价/建议零售价的数字（如书封底的定价；没有则为 null）,
+  "price": 图中当前售价/标价的数字（没有则为 null）,
   "summary": "一句话描述图片内容",
   "details": { "作者": "...", "出版社": "..." }
 }
 规则：
 - details 的键不限于示例，提取图片上能看到的有价值字段（如图书的作者/出版社/ISBN、电子产品的型号等）
-- 只填写图中确实可见或可推断的信息，没有的字段用空字符串或空对象
+- 价格只提取图中明确可见的数字（如 ¥49、定价：59.00 元），不要估算或换算
+- 只填写图中确实可见或可推断的信息，没有的字段用空字符串、null 或空对象
 - 始终输出合法 JSON''';
+
+  /// 从模型输出中宽松解析数字（容忍 "¥49"、"59.00元" 等写法）
+  static double? _num(Object? v) {
+    if (v is num) return v.toDouble();
+    if (v is String) {
+      final m = RegExp(r'\d+(?:\.\d+)?').firstMatch(v);
+      if (m != null) return double.tryParse(m.group(0)!);
+    }
+    return null;
+  }
 
   /// 识别图片中的物品信息
   Future<ScanResult> scanImage(LlmConfig config, Uint8List imageBytes) async {
@@ -201,6 +228,8 @@ class LlmService {
         name: str(json['name']),
         brand: str(json['brand']),
         category: str(json['category']),
+        originalPrice: _num(json['original_price'] ?? json['originalPrice']),
+        price: _num(json['price']),
         summary: str(json['summary']),
         details: details,
         raw: raw,

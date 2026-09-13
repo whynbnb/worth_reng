@@ -65,7 +65,8 @@ void main() {
       final r = LlmService.parseScanResult('这不是 JSON');
       expect(r.name, isEmpty);
       expect(r.summary, '这不是 JSON');
-      expect(r.isEmpty, isTrue);
+      // 纯摘要也会被「填入表单」应用到备注，因此不算空结果
+      expect(r.isEmpty, isFalse);
     });
   });
 

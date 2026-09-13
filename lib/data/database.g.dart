@@ -713,14 +713,36 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _originalPriceMeta = const VerificationMeta(
+    'originalPrice',
+  );
+  @override
+  late final GeneratedColumn<double> originalPrice = GeneratedColumn<double>(
+    'original_price',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _priceMeta = const VerificationMeta('price');
   @override
   late final GeneratedColumn<double> price = GeneratedColumn<double>(
     'price',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.double,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lowestPriceMeta = const VerificationMeta(
+    'lowestPrice',
+  );
+  @override
+  late final GeneratedColumn<double> lowestPrice = GeneratedColumn<double>(
+    'lowest_price',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _purchaseDateMeta = const VerificationMeta(
     'purchaseDate',
@@ -799,7 +821,9 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     categoryId,
     name,
     brand,
+    originalPrice,
     price,
+    lowestPrice,
     purchaseDate,
     discardDate,
     stillInUse,
@@ -850,13 +874,29 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         brand.isAcceptableOrUnknown(data['brand']!, _brandMeta),
       );
     }
+    if (data.containsKey('original_price')) {
+      context.handle(
+        _originalPriceMeta,
+        originalPrice.isAcceptableOrUnknown(
+          data['original_price']!,
+          _originalPriceMeta,
+        ),
+      );
+    }
     if (data.containsKey('price')) {
       context.handle(
         _priceMeta,
         price.isAcceptableOrUnknown(data['price']!, _priceMeta),
       );
-    } else if (isInserting) {
-      context.missing(_priceMeta);
+    }
+    if (data.containsKey('lowest_price')) {
+      context.handle(
+        _lowestPriceMeta,
+        lowestPrice.isAcceptableOrUnknown(
+          data['lowest_price']!,
+          _lowestPriceMeta,
+        ),
+      );
     }
     if (data.containsKey('purchase_date')) {
       context.handle(
@@ -934,10 +974,18 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         DriftSqlType.string,
         data['${effectivePrefix}brand'],
       ),
+      originalPrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}original_price'],
+      ),
       price: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}price'],
-      )!,
+      ),
+      lowestPrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lowest_price'],
+      ),
       purchaseDate: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}purchase_date'],
@@ -980,8 +1028,14 @@ class Item extends DataClass implements Insertable<Item> {
   final String name;
   final String? brand;
 
-  /// 购入价格（人民币）
-  final double price;
+  /// 原价（官方定价 / 建议零售价，可选）
+  final double? originalPrice;
+
+  /// 买入价（实际成交价，可选）
+  final double? price;
+
+  /// 历史最低价（可选）
+  final double? lowestPrice;
   final DateTime purchaseDate;
 
   /// 丢弃时间；仍在使用时为 null
@@ -998,7 +1052,9 @@ class Item extends DataClass implements Insertable<Item> {
     this.categoryId,
     required this.name,
     this.brand,
-    required this.price,
+    this.originalPrice,
+    this.price,
+    this.lowestPrice,
     required this.purchaseDate,
     this.discardDate,
     required this.stillInUse,
@@ -1018,7 +1074,15 @@ class Item extends DataClass implements Insertable<Item> {
     if (!nullToAbsent || brand != null) {
       map['brand'] = Variable<String>(brand);
     }
-    map['price'] = Variable<double>(price);
+    if (!nullToAbsent || originalPrice != null) {
+      map['original_price'] = Variable<double>(originalPrice);
+    }
+    if (!nullToAbsent || price != null) {
+      map['price'] = Variable<double>(price);
+    }
+    if (!nullToAbsent || lowestPrice != null) {
+      map['lowest_price'] = Variable<double>(lowestPrice);
+    }
     map['purchase_date'] = Variable<DateTime>(purchaseDate);
     if (!nullToAbsent || discardDate != null) {
       map['discard_date'] = Variable<DateTime>(discardDate);
@@ -1043,7 +1107,15 @@ class Item extends DataClass implements Insertable<Item> {
       brand: brand == null && nullToAbsent
           ? const Value.absent()
           : Value(brand),
-      price: Value(price),
+      originalPrice: originalPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalPrice),
+      price: price == null && nullToAbsent
+          ? const Value.absent()
+          : Value(price),
+      lowestPrice: lowestPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lowestPrice),
       purchaseDate: Value(purchaseDate),
       discardDate: discardDate == null && nullToAbsent
           ? const Value.absent()
@@ -1068,7 +1140,9 @@ class Item extends DataClass implements Insertable<Item> {
       categoryId: serializer.fromJson<int?>(json['categoryId']),
       name: serializer.fromJson<String>(json['name']),
       brand: serializer.fromJson<String?>(json['brand']),
-      price: serializer.fromJson<double>(json['price']),
+      originalPrice: serializer.fromJson<double?>(json['originalPrice']),
+      price: serializer.fromJson<double?>(json['price']),
+      lowestPrice: serializer.fromJson<double?>(json['lowestPrice']),
       purchaseDate: serializer.fromJson<DateTime>(json['purchaseDate']),
       discardDate: serializer.fromJson<DateTime?>(json['discardDate']),
       stillInUse: serializer.fromJson<bool>(json['stillInUse']),
@@ -1086,7 +1160,9 @@ class Item extends DataClass implements Insertable<Item> {
       'categoryId': serializer.toJson<int?>(categoryId),
       'name': serializer.toJson<String>(name),
       'brand': serializer.toJson<String?>(brand),
-      'price': serializer.toJson<double>(price),
+      'originalPrice': serializer.toJson<double?>(originalPrice),
+      'price': serializer.toJson<double?>(price),
+      'lowestPrice': serializer.toJson<double?>(lowestPrice),
       'purchaseDate': serializer.toJson<DateTime>(purchaseDate),
       'discardDate': serializer.toJson<DateTime?>(discardDate),
       'stillInUse': serializer.toJson<bool>(stillInUse),
@@ -1102,7 +1178,9 @@ class Item extends DataClass implements Insertable<Item> {
     Value<int?> categoryId = const Value.absent(),
     String? name,
     Value<String?> brand = const Value.absent(),
-    double? price,
+    Value<double?> originalPrice = const Value.absent(),
+    Value<double?> price = const Value.absent(),
+    Value<double?> lowestPrice = const Value.absent(),
     DateTime? purchaseDate,
     Value<DateTime?> discardDate = const Value.absent(),
     bool? stillInUse,
@@ -1115,7 +1193,11 @@ class Item extends DataClass implements Insertable<Item> {
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     name: name ?? this.name,
     brand: brand.present ? brand.value : this.brand,
-    price: price ?? this.price,
+    originalPrice: originalPrice.present
+        ? originalPrice.value
+        : this.originalPrice,
+    price: price.present ? price.value : this.price,
+    lowestPrice: lowestPrice.present ? lowestPrice.value : this.lowestPrice,
     purchaseDate: purchaseDate ?? this.purchaseDate,
     discardDate: discardDate.present ? discardDate.value : this.discardDate,
     stillInUse: stillInUse ?? this.stillInUse,
@@ -1132,7 +1214,13 @@ class Item extends DataClass implements Insertable<Item> {
           : this.categoryId,
       name: data.name.present ? data.name.value : this.name,
       brand: data.brand.present ? data.brand.value : this.brand,
+      originalPrice: data.originalPrice.present
+          ? data.originalPrice.value
+          : this.originalPrice,
       price: data.price.present ? data.price.value : this.price,
+      lowestPrice: data.lowestPrice.present
+          ? data.lowestPrice.value
+          : this.lowestPrice,
       purchaseDate: data.purchaseDate.present
           ? data.purchaseDate.value
           : this.purchaseDate,
@@ -1156,7 +1244,9 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('categoryId: $categoryId, ')
           ..write('name: $name, ')
           ..write('brand: $brand, ')
+          ..write('originalPrice: $originalPrice, ')
           ..write('price: $price, ')
+          ..write('lowestPrice: $lowestPrice, ')
           ..write('purchaseDate: $purchaseDate, ')
           ..write('discardDate: $discardDate, ')
           ..write('stillInUse: $stillInUse, ')
@@ -1174,7 +1264,9 @@ class Item extends DataClass implements Insertable<Item> {
     categoryId,
     name,
     brand,
+    originalPrice,
     price,
+    lowestPrice,
     purchaseDate,
     discardDate,
     stillInUse,
@@ -1191,7 +1283,9 @@ class Item extends DataClass implements Insertable<Item> {
           other.categoryId == this.categoryId &&
           other.name == this.name &&
           other.brand == this.brand &&
+          other.originalPrice == this.originalPrice &&
           other.price == this.price &&
+          other.lowestPrice == this.lowestPrice &&
           other.purchaseDate == this.purchaseDate &&
           other.discardDate == this.discardDate &&
           other.stillInUse == this.stillInUse &&
@@ -1206,7 +1300,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<int?> categoryId;
   final Value<String> name;
   final Value<String?> brand;
-  final Value<double> price;
+  final Value<double?> originalPrice;
+  final Value<double?> price;
+  final Value<double?> lowestPrice;
   final Value<DateTime> purchaseDate;
   final Value<DateTime?> discardDate;
   final Value<bool> stillInUse;
@@ -1219,7 +1315,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.categoryId = const Value.absent(),
     this.name = const Value.absent(),
     this.brand = const Value.absent(),
+    this.originalPrice = const Value.absent(),
     this.price = const Value.absent(),
+    this.lowestPrice = const Value.absent(),
     this.purchaseDate = const Value.absent(),
     this.discardDate = const Value.absent(),
     this.stillInUse = const Value.absent(),
@@ -1233,7 +1331,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.categoryId = const Value.absent(),
     required String name,
     this.brand = const Value.absent(),
-    required double price,
+    this.originalPrice = const Value.absent(),
+    this.price = const Value.absent(),
+    this.lowestPrice = const Value.absent(),
     required DateTime purchaseDate,
     this.discardDate = const Value.absent(),
     this.stillInUse = const Value.absent(),
@@ -1242,7 +1342,6 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.updatedAt = const Value.absent(),
   }) : libraryId = Value(libraryId),
        name = Value(name),
-       price = Value(price),
        purchaseDate = Value(purchaseDate);
   static Insertable<Item> custom({
     Expression<int>? id,
@@ -1250,7 +1349,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<int>? categoryId,
     Expression<String>? name,
     Expression<String>? brand,
+    Expression<double>? originalPrice,
     Expression<double>? price,
+    Expression<double>? lowestPrice,
     Expression<DateTime>? purchaseDate,
     Expression<DateTime>? discardDate,
     Expression<bool>? stillInUse,
@@ -1264,7 +1365,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (categoryId != null) 'category_id': categoryId,
       if (name != null) 'name': name,
       if (brand != null) 'brand': brand,
+      if (originalPrice != null) 'original_price': originalPrice,
       if (price != null) 'price': price,
+      if (lowestPrice != null) 'lowest_price': lowestPrice,
       if (purchaseDate != null) 'purchase_date': purchaseDate,
       if (discardDate != null) 'discard_date': discardDate,
       if (stillInUse != null) 'still_in_use': stillInUse,
@@ -1280,7 +1383,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<int?>? categoryId,
     Value<String>? name,
     Value<String?>? brand,
-    Value<double>? price,
+    Value<double?>? originalPrice,
+    Value<double?>? price,
+    Value<double?>? lowestPrice,
     Value<DateTime>? purchaseDate,
     Value<DateTime?>? discardDate,
     Value<bool>? stillInUse,
@@ -1294,7 +1399,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       categoryId: categoryId ?? this.categoryId,
       name: name ?? this.name,
       brand: brand ?? this.brand,
+      originalPrice: originalPrice ?? this.originalPrice,
       price: price ?? this.price,
+      lowestPrice: lowestPrice ?? this.lowestPrice,
       purchaseDate: purchaseDate ?? this.purchaseDate,
       discardDate: discardDate ?? this.discardDate,
       stillInUse: stillInUse ?? this.stillInUse,
@@ -1322,8 +1429,14 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     if (brand.present) {
       map['brand'] = Variable<String>(brand.value);
     }
+    if (originalPrice.present) {
+      map['original_price'] = Variable<double>(originalPrice.value);
+    }
     if (price.present) {
       map['price'] = Variable<double>(price.value);
+    }
+    if (lowestPrice.present) {
+      map['lowest_price'] = Variable<double>(lowestPrice.value);
     }
     if (purchaseDate.present) {
       map['purchase_date'] = Variable<DateTime>(purchaseDate.value);
@@ -1354,7 +1467,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('categoryId: $categoryId, ')
           ..write('name: $name, ')
           ..write('brand: $brand, ')
+          ..write('originalPrice: $originalPrice, ')
           ..write('price: $price, ')
+          ..write('lowestPrice: $lowestPrice, ')
           ..write('purchaseDate: $purchaseDate, ')
           ..write('discardDate: $discardDate, ')
           ..write('stillInUse: $stillInUse, ')
@@ -1397,15 +1512,15 @@ class $ItemImagesTable extends ItemImages
       'REFERENCES items (id) ON UPDATE CASCADE ON DELETE CASCADE',
     ),
   );
+  static const VerificationMeta _tagMeta = const VerificationMeta('tag');
   @override
-  late final GeneratedColumnWithTypeConverter<ImageKind, int> kind =
-      GeneratedColumn<int>(
-        'kind',
-        aliasedName,
-        false,
-        type: DriftSqlType.int,
-        requiredDuringInsert: true,
-      ).withConverter<ImageKind>($ItemImagesTable.$converterkind);
+  late final GeneratedColumn<String> tag = GeneratedColumn<String>(
+    'tag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
   @override
   late final GeneratedColumn<Uint8List> bytes = GeneratedColumn<Uint8List>(
@@ -1497,7 +1612,7 @@ class $ItemImagesTable extends ItemImages
   List<GeneratedColumn> get $columns => [
     id,
     itemId,
-    kind,
+    tag,
     bytes,
     thumb,
     mimeType,
@@ -1529,6 +1644,12 @@ class $ItemImagesTable extends ItemImages
       );
     } else if (isInserting) {
       context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('tag')) {
+      context.handle(
+        _tagMeta,
+        tag.isAcceptableOrUnknown(data['tag']!, _tagMeta),
+      );
     }
     if (data.containsKey('bytes')) {
       context.handle(
@@ -1599,11 +1720,9 @@ class $ItemImagesTable extends ItemImages
         DriftSqlType.int,
         data['${effectivePrefix}item_id'],
       )!,
-      kind: $ItemImagesTable.$converterkind.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.int,
-          data['${effectivePrefix}kind'],
-        )!,
+      tag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag'],
       ),
       bytes: attachedDatabase.typeMapping.read(
         DriftSqlType.blob,
@@ -1644,15 +1763,14 @@ class $ItemImagesTable extends ItemImages
   $ItemImagesTable createAlias(String alias) {
     return $ItemImagesTable(attachedDatabase, alias);
   }
-
-  static JsonTypeConverter2<ImageKind, int, int> $converterkind =
-      const EnumIndexConverter<ImageKind>(ImageKind.values);
 }
 
 class ItemImage extends DataClass implements Insertable<ItemImage> {
   final int id;
   final int itemId;
-  final ImageKind kind;
+
+  /// 可选标签（自由文本，如「宣传图」「到手实拍」「状态图」等）
+  final String? tag;
 
   /// 原图（压缩后），最长边不超过 1600px
   final Uint8List bytes;
@@ -1670,7 +1788,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
   const ItemImage({
     required this.id,
     required this.itemId,
-    required this.kind,
+    this.tag,
     required this.bytes,
     required this.thumb,
     required this.mimeType,
@@ -1685,8 +1803,8 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['item_id'] = Variable<int>(itemId);
-    {
-      map['kind'] = Variable<int>($ItemImagesTable.$converterkind.toSql(kind));
+    if (!nullToAbsent || tag != null) {
+      map['tag'] = Variable<String>(tag);
     }
     map['bytes'] = Variable<Uint8List>(bytes);
     map['thumb'] = Variable<Uint8List>(thumb);
@@ -1709,7 +1827,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
     return ItemImagesCompanion(
       id: Value(id),
       itemId: Value(itemId),
-      kind: Value(kind),
+      tag: tag == null && nullToAbsent ? const Value.absent() : Value(tag),
       bytes: Value(bytes),
       thumb: Value(thumb),
       mimeType: Value(mimeType),
@@ -1735,9 +1853,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
     return ItemImage(
       id: serializer.fromJson<int>(json['id']),
       itemId: serializer.fromJson<int>(json['itemId']),
-      kind: $ItemImagesTable.$converterkind.fromJson(
-        serializer.fromJson<int>(json['kind']),
-      ),
+      tag: serializer.fromJson<String?>(json['tag']),
       bytes: serializer.fromJson<Uint8List>(json['bytes']),
       thumb: serializer.fromJson<Uint8List>(json['thumb']),
       mimeType: serializer.fromJson<String>(json['mimeType']),
@@ -1754,9 +1870,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'itemId': serializer.toJson<int>(itemId),
-      'kind': serializer.toJson<int>(
-        $ItemImagesTable.$converterkind.toJson(kind),
-      ),
+      'tag': serializer.toJson<String?>(tag),
       'bytes': serializer.toJson<Uint8List>(bytes),
       'thumb': serializer.toJson<Uint8List>(thumb),
       'mimeType': serializer.toJson<String>(mimeType),
@@ -1771,7 +1885,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
   ItemImage copyWith({
     int? id,
     int? itemId,
-    ImageKind? kind,
+    Value<String?> tag = const Value.absent(),
     Uint8List? bytes,
     Uint8List? thumb,
     String? mimeType,
@@ -1783,7 +1897,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
   }) => ItemImage(
     id: id ?? this.id,
     itemId: itemId ?? this.itemId,
-    kind: kind ?? this.kind,
+    tag: tag.present ? tag.value : this.tag,
     bytes: bytes ?? this.bytes,
     thumb: thumb ?? this.thumb,
     mimeType: mimeType ?? this.mimeType,
@@ -1797,7 +1911,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
     return ItemImage(
       id: data.id.present ? data.id.value : this.id,
       itemId: data.itemId.present ? data.itemId.value : this.itemId,
-      kind: data.kind.present ? data.kind.value : this.kind,
+      tag: data.tag.present ? data.tag.value : this.tag,
       bytes: data.bytes.present ? data.bytes.value : this.bytes,
       thumb: data.thumb.present ? data.thumb.value : this.thumb,
       mimeType: data.mimeType.present ? data.mimeType.value : this.mimeType,
@@ -1814,7 +1928,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
     return (StringBuffer('ItemImage(')
           ..write('id: $id, ')
           ..write('itemId: $itemId, ')
-          ..write('kind: $kind, ')
+          ..write('tag: $tag, ')
           ..write('bytes: $bytes, ')
           ..write('thumb: $thumb, ')
           ..write('mimeType: $mimeType, ')
@@ -1831,7 +1945,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
   int get hashCode => Object.hash(
     id,
     itemId,
-    kind,
+    tag,
     $driftBlobEquality.hash(bytes),
     $driftBlobEquality.hash(thumb),
     mimeType,
@@ -1847,7 +1961,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
       (other is ItemImage &&
           other.id == this.id &&
           other.itemId == this.itemId &&
-          other.kind == this.kind &&
+          other.tag == this.tag &&
           $driftBlobEquality.equals(other.bytes, this.bytes) &&
           $driftBlobEquality.equals(other.thumb, this.thumb) &&
           other.mimeType == this.mimeType &&
@@ -1861,7 +1975,7 @@ class ItemImage extends DataClass implements Insertable<ItemImage> {
 class ItemImagesCompanion extends UpdateCompanion<ItemImage> {
   final Value<int> id;
   final Value<int> itemId;
-  final Value<ImageKind> kind;
+  final Value<String?> tag;
   final Value<Uint8List> bytes;
   final Value<Uint8List> thumb;
   final Value<String> mimeType;
@@ -1873,7 +1987,7 @@ class ItemImagesCompanion extends UpdateCompanion<ItemImage> {
   const ItemImagesCompanion({
     this.id = const Value.absent(),
     this.itemId = const Value.absent(),
-    this.kind = const Value.absent(),
+    this.tag = const Value.absent(),
     this.bytes = const Value.absent(),
     this.thumb = const Value.absent(),
     this.mimeType = const Value.absent(),
@@ -1886,7 +2000,7 @@ class ItemImagesCompanion extends UpdateCompanion<ItemImage> {
   ItemImagesCompanion.insert({
     this.id = const Value.absent(),
     required int itemId,
-    required ImageKind kind,
+    this.tag = const Value.absent(),
     required Uint8List bytes,
     required Uint8List thumb,
     this.mimeType = const Value.absent(),
@@ -1896,13 +2010,12 @@ class ItemImagesCompanion extends UpdateCompanion<ItemImage> {
     this.sortOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : itemId = Value(itemId),
-       kind = Value(kind),
        bytes = Value(bytes),
        thumb = Value(thumb);
   static Insertable<ItemImage> custom({
     Expression<int>? id,
     Expression<int>? itemId,
-    Expression<int>? kind,
+    Expression<String>? tag,
     Expression<Uint8List>? bytes,
     Expression<Uint8List>? thumb,
     Expression<String>? mimeType,
@@ -1915,7 +2028,7 @@ class ItemImagesCompanion extends UpdateCompanion<ItemImage> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (itemId != null) 'item_id': itemId,
-      if (kind != null) 'kind': kind,
+      if (tag != null) 'tag': tag,
       if (bytes != null) 'bytes': bytes,
       if (thumb != null) 'thumb': thumb,
       if (mimeType != null) 'mime_type': mimeType,
@@ -1930,7 +2043,7 @@ class ItemImagesCompanion extends UpdateCompanion<ItemImage> {
   ItemImagesCompanion copyWith({
     Value<int>? id,
     Value<int>? itemId,
-    Value<ImageKind>? kind,
+    Value<String?>? tag,
     Value<Uint8List>? bytes,
     Value<Uint8List>? thumb,
     Value<String>? mimeType,
@@ -1943,7 +2056,7 @@ class ItemImagesCompanion extends UpdateCompanion<ItemImage> {
     return ItemImagesCompanion(
       id: id ?? this.id,
       itemId: itemId ?? this.itemId,
-      kind: kind ?? this.kind,
+      tag: tag ?? this.tag,
       bytes: bytes ?? this.bytes,
       thumb: thumb ?? this.thumb,
       mimeType: mimeType ?? this.mimeType,
@@ -1964,10 +2077,8 @@ class ItemImagesCompanion extends UpdateCompanion<ItemImage> {
     if (itemId.present) {
       map['item_id'] = Variable<int>(itemId.value);
     }
-    if (kind.present) {
-      map['kind'] = Variable<int>(
-        $ItemImagesTable.$converterkind.toSql(kind.value),
-      );
+    if (tag.present) {
+      map['tag'] = Variable<String>(tag.value);
     }
     if (bytes.present) {
       map['bytes'] = Variable<Uint8List>(bytes.value);
@@ -2001,7 +2112,7 @@ class ItemImagesCompanion extends UpdateCompanion<ItemImage> {
     return (StringBuffer('ItemImagesCompanion(')
           ..write('id: $id, ')
           ..write('itemId: $itemId, ')
-          ..write('kind: $kind, ')
+          ..write('tag: $tag, ')
           ..write('bytes: $bytes, ')
           ..write('thumb: $thumb, ')
           ..write('mimeType: $mimeType, ')
@@ -3504,7 +3615,9 @@ typedef $$ItemsTableCreateCompanionBuilder =
       Value<int?> categoryId,
       required String name,
       Value<String?> brand,
-      required double price,
+      Value<double?> originalPrice,
+      Value<double?> price,
+      Value<double?> lowestPrice,
       required DateTime purchaseDate,
       Value<DateTime?> discardDate,
       Value<bool> stillInUse,
@@ -3519,7 +3632,9 @@ typedef $$ItemsTableUpdateCompanionBuilder =
       Value<int?> categoryId,
       Value<String> name,
       Value<String?> brand,
-      Value<double> price,
+      Value<double?> originalPrice,
+      Value<double?> price,
+      Value<double?> lowestPrice,
       Value<DateTime> purchaseDate,
       Value<DateTime?> discardDate,
       Value<bool> stillInUse,
@@ -3608,8 +3723,18 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<double> get originalPrice => $composableBuilder(
+    column: $table.originalPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<double> get price => $composableBuilder(
     column: $table.price,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lowestPrice => $composableBuilder(
+    column: $table.lowestPrice,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3739,8 +3864,18 @@ class $$ItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get originalPrice => $composableBuilder(
+    column: $table.originalPrice,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get price => $composableBuilder(
     column: $table.price,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lowestPrice => $composableBuilder(
+    column: $table.lowestPrice,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -3839,8 +3974,18 @@ class $$ItemsTableAnnotationComposer
   GeneratedColumn<String> get brand =>
       $composableBuilder(column: $table.brand, builder: (column) => column);
 
+  GeneratedColumn<double> get originalPrice => $composableBuilder(
+    column: $table.originalPrice,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<double> get price =>
       $composableBuilder(column: $table.price, builder: (column) => column);
+
+  GeneratedColumn<double> get lowestPrice => $composableBuilder(
+    column: $table.lowestPrice,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get purchaseDate => $composableBuilder(
     column: $table.purchaseDate,
@@ -3975,7 +4120,9 @@ class $$ItemsTableTableManager
                 Value<int?> categoryId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String?> brand = const Value.absent(),
-                Value<double> price = const Value.absent(),
+                Value<double?> originalPrice = const Value.absent(),
+                Value<double?> price = const Value.absent(),
+                Value<double?> lowestPrice = const Value.absent(),
                 Value<DateTime> purchaseDate = const Value.absent(),
                 Value<DateTime?> discardDate = const Value.absent(),
                 Value<bool> stillInUse = const Value.absent(),
@@ -3988,7 +4135,9 @@ class $$ItemsTableTableManager
                 categoryId: categoryId,
                 name: name,
                 brand: brand,
+                originalPrice: originalPrice,
                 price: price,
+                lowestPrice: lowestPrice,
                 purchaseDate: purchaseDate,
                 discardDate: discardDate,
                 stillInUse: stillInUse,
@@ -4003,7 +4152,9 @@ class $$ItemsTableTableManager
                 Value<int?> categoryId = const Value.absent(),
                 required String name,
                 Value<String?> brand = const Value.absent(),
-                required double price,
+                Value<double?> originalPrice = const Value.absent(),
+                Value<double?> price = const Value.absent(),
+                Value<double?> lowestPrice = const Value.absent(),
                 required DateTime purchaseDate,
                 Value<DateTime?> discardDate = const Value.absent(),
                 Value<bool> stillInUse = const Value.absent(),
@@ -4016,7 +4167,9 @@ class $$ItemsTableTableManager
                 categoryId: categoryId,
                 name: name,
                 brand: brand,
+                originalPrice: originalPrice,
                 price: price,
+                lowestPrice: lowestPrice,
                 purchaseDate: purchaseDate,
                 discardDate: discardDate,
                 stillInUse: stillInUse,
@@ -4133,7 +4286,7 @@ typedef $$ItemImagesTableCreateCompanionBuilder =
     ItemImagesCompanion Function({
       Value<int> id,
       required int itemId,
-      required ImageKind kind,
+      Value<String?> tag,
       required Uint8List bytes,
       required Uint8List thumb,
       Value<String> mimeType,
@@ -4147,7 +4300,7 @@ typedef $$ItemImagesTableUpdateCompanionBuilder =
     ItemImagesCompanion Function({
       Value<int> id,
       Value<int> itemId,
-      Value<ImageKind> kind,
+      Value<String?> tag,
       Value<Uint8List> bytes,
       Value<Uint8List> thumb,
       Value<String> mimeType,
@@ -4195,11 +4348,10 @@ class $$ItemImagesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<ImageKind, ImageKind, int> get kind =>
-      $composableBuilder(
-        column: $table.kind,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnFilters<String> get tag => $composableBuilder(
+    column: $table.tag,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<Uint8List> get bytes => $composableBuilder(
     column: $table.bytes,
@@ -4279,8 +4431,8 @@ class $$ItemImagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get kind => $composableBuilder(
-    column: $table.kind,
+  ColumnOrderings<String> get tag => $composableBuilder(
+    column: $table.tag,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -4360,8 +4512,8 @@ class $$ItemImagesTableAnnotationComposer
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<ImageKind, int> get kind =>
-      $composableBuilder(column: $table.kind, builder: (column) => column);
+  GeneratedColumn<String> get tag =>
+      $composableBuilder(column: $table.tag, builder: (column) => column);
 
   GeneratedColumn<Uint8List> get bytes =>
       $composableBuilder(column: $table.bytes, builder: (column) => column);
@@ -4441,7 +4593,7 @@ class $$ItemImagesTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<int> itemId = const Value.absent(),
-                Value<ImageKind> kind = const Value.absent(),
+                Value<String?> tag = const Value.absent(),
                 Value<Uint8List> bytes = const Value.absent(),
                 Value<Uint8List> thumb = const Value.absent(),
                 Value<String> mimeType = const Value.absent(),
@@ -4453,7 +4605,7 @@ class $$ItemImagesTableTableManager
               }) => ItemImagesCompanion(
                 id: id,
                 itemId: itemId,
-                kind: kind,
+                tag: tag,
                 bytes: bytes,
                 thumb: thumb,
                 mimeType: mimeType,
@@ -4467,7 +4619,7 @@ class $$ItemImagesTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required int itemId,
-                required ImageKind kind,
+                Value<String?> tag = const Value.absent(),
                 required Uint8List bytes,
                 required Uint8List thumb,
                 Value<String> mimeType = const Value.absent(),
@@ -4479,7 +4631,7 @@ class $$ItemImagesTableTableManager
               }) => ItemImagesCompanion.insert(
                 id: id,
                 itemId: itemId,
-                kind: kind,
+                tag: tag,
                 bytes: bytes,
                 thumb: thumb,
                 mimeType: mimeType,

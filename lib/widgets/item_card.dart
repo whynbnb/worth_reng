@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../models/categories.dart';
+import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../utils/format.dart';
 
@@ -111,7 +112,7 @@ class ItemCard extends StatelessWidget {
                 ),
               ),
               Text(
-                formatMoney(item.price),
+                _priceText(item),
                 style: Theme.of(context)
                     .textTheme
                     .titleSmall
@@ -122,6 +123,12 @@ class ItemCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// 展示价格：优先买入价，其次原价、最低价；均未填则显示「未记录」
+  static String _priceText(Item item) {
+    final p = item.price ?? item.originalPrice ?? item.lowestPrice;
+    return p == null ? '未记录' : formatMoney(p);
   }
 
   Widget _statusBadge(BuildContext context) {

@@ -3,23 +3,9 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 part 'database.g.dart';
 
-/// 图片类别：
-/// [promo] 宣传图、[arrival] 到手实拍图、[status] 各个时期的状态图。
-enum ImageKind { promo, arrival, status }
-
-extension ImageKindX on ImageKind {
-  String get label => switch (this) {
-        ImageKind.promo => '宣传图',
-        ImageKind.arrival => '到手实拍',
-        ImageKind.status => '状态图',
-      };
-
-  String get hint => switch (this) {
-        ImageKind.promo => '商品详情页的宣传图',
-        ImageKind.arrival => '刚到手时的实拍照片',
-        ImageKind.status => '各个时期的使用状态照片',
-      };
-}
+/// 图片可选标签（自由文本）：
+/// 既有的「宣传图 / 到手实拍 / 状态图」等仅作为建议值出现，不再强制分类。
+const List<String> kImageTagSuggestions = ['宣传图', '到手实拍', '状态图'];
 
 /// 物品所属的逻辑库。多个库之间互相隔离，互不影响。
 /// 其中一个库为预置的「演示数据」库；用户新建的库为空。
@@ -67,8 +53,14 @@ class Items extends Table {
 
   TextColumn get brand => text().nullable()();
 
-  /// 购入价格（人民币）
-  RealColumn get price => real()();
+  /// 原价（官方定价 / 建议零售价，可选）
+  RealColumn get originalPrice => real().nullable()();
+
+  /// 买入价（实际成交价，可选）
+  RealColumn get price => real().nullable()();
+
+  /// 历史最低价（可选）
+  RealColumn get lowestPrice => real().nullable()();
 
   DateTimeColumn get purchaseDate => dateTime()();
 
@@ -93,7 +85,8 @@ class ItemImages extends Table {
   IntColumn get itemId => integer().references(Items, #id,
       onDelete: KeyAction.cascade, onUpdate: KeyAction.cascade)();
 
-  IntColumn get kind => intEnum<ImageKind>()();
+  /// 可选标签（自由文本，如「宣传图」「到手实拍」「状态图」等）
+  TextColumn get tag => text().nullable()();
 
   /// 原图（压缩后），最长边不超过 1600px
   BlobColumn get bytes => blob()();
@@ -154,11 +147,12 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase({QueryExecutor? executor}) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
+        // 无需兼容历史数据：升级时直接按最新结构建表（旧库文件需自行删除重建）
         onUpgrade: (m, from, to) => m.createAll(),
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

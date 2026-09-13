@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 
 /// 挑选并压缩图片。
 ///
@@ -10,6 +11,20 @@ import 'package:image/image.dart' as img;
 class ImageService {
   static const int _maxSide = 1600;
   static const int _thumbSide = 320;
+
+  /// 调用系统相机拍摄一张照片。
+  /// 返回 null 表示用户取消或当前平台不支持拍照。
+  Future<PickedImage?> capture() async {
+    try {
+      final xfile =
+          await ImagePicker().pickImage(source: ImageSource.camera);
+      if (xfile == null) return null;
+      return await _process(await xfile.readAsBytes(), xfile.name);
+    } catch (_) {
+      // 桌面平台一般无相机插件实现
+      return null;
+    }
+  }
 
   Future<PickedImage?> pick() async {
     final result = await FilePicker.platform.pickFiles(
