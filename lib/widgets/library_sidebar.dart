@@ -14,11 +14,15 @@ class LibrarySidebar extends StatelessWidget {
   /// 移动端：选中库后关闭抽屉
   final VoidCallback? onLibrarySelected;
 
+  /// 顶部品牌区（宽屏桌面布局使用）；为空则不显示
+  final Widget? header;
+
   const LibrarySidebar({
     super.key,
     required this.appState,
     required this.repository,
     this.onLibrarySelected,
+    this.header,
   });
 
   @override
@@ -31,8 +35,9 @@ class LibrarySidebar extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (header != null) header!,
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 16, 12, 4),
               child: Row(
                 children: [
                   Icon(Icons.folder_outlined,
@@ -54,7 +59,7 @@ class LibrarySidebar extends StatelessWidget {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.only(left: 8, right: 4),
                 children: [
                   for (final l in appState.libraries)
                     _LibraryTile(

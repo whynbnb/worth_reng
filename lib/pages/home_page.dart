@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
@@ -67,34 +70,25 @@ class _HomePageState extends State<HomePage> {
                       ),
                     )
                   : null,
-              appBar: AppBar(
-                title: const Text('什么值得扔'),
-                centerTitle: false,
-                actions: [
-                  if (!compact)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Center(
-                        child: Text('Worth Reng',
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelMedium
-                                ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outline)),
-                      ),
-                    ),
-                  // 数据状态总览：单独入口，不再放置于主页
-                  IconButton(
-                    tooltip: '数据总览',
-                    icon: const Icon(Icons.insights_outlined),
-                    onPressed: () =>
-                        _openStats(lib.id, lib.name),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-              ),
+              // 窄屏（含移动端）：AppBar 承载抽屉入口 + 应用名 +
+              // 数据总览；宽屏：无 AppBar，侧栏直通窗口顶部，
+              // 总览入口在内容区搜索框旁。窗口标题由系统标题栏展示。
+              appBar: compact
+                  ? AppBar(
+                      title: kIsWebOrMobile
+                          ? const Text('Worth Reng')
+                          : null,
+                      actions: [
+                        IconButton(
+                          tooltip: '数据总览',
+                          icon: const Icon(Icons.insights_outlined),
+                          onPressed: () =>
+                              _openStats(lib.id, lib.name),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                    )
+                  : null,
               body: compact
                   ? _body(lib.id)
                   : Row(
@@ -111,6 +105,7 @@ class _HomePageState extends State<HomePage> {
                               child: LibrarySidebar(
                                 appState: _app,
                                 repository: _repo,
+                                header: _sidebarHeader(context, lib),
                               ),
                             ),
                           ),
@@ -126,7 +121,34 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  // ---------- 侧栏品牌头（宽屏桌面） ----------
+
+  /// 侧栏顶部的品牌行：应用名。与系统标题栏衔接，
+  /// 让侧栏直通窗口顶部形成整体。
+  Widget _sidebarHeader(BuildContext context, Library lib) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Text('Worth Reng',
+          style: Theme.of(context)
+              .textTheme
+              .labelLarge
+              ?.copyWith(color: scheme.outline)),
+    );
+  }
+
   // ---------- 主内容区 ----------
+
+  /// 窄屏时是否显示 AppBar 标题：移动端（无系统窗口标题栏）需要
+  /// 应用名；桌面窄窗口的系统标题栏仍在，无需重复。
+  bool get kIsWebOrMobile => kIsWeb || Platform.isAndroid || Platform.isIOS;
+
+  String _libName(int libraryId) {
+    for (final l in _app.libraries) {
+      if (l.id == libraryId) return l.name;
+    }
+    return '';
+  }
 
   Widget _body(int libraryId) {
     return Center(
@@ -136,17 +158,34 @@ class _HomePageState extends State<HomePage> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: TextField(
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: '搜索名称 / 品牌 / 备注',
-                  prefixIcon: const Icon(Icons.search),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: '搜索名称 / 品牌 / 备注',
+                        prefixIcon: const Icon(Icons.search),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                      onChanged: (v) => setState(() => _search = v),
+                    ),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                ),
-                onChanged: (v) => setState(() => _search = v),
+                  const SizedBox(width: 8),
+                  // 数据总览入口：仅宽屏显示（窄屏在 AppBar 上）
+                  if (!Breakpoints.isCompact(
+                      MediaQuery.sizeOf(context).width))
+                    IconButton(
+                      tooltip: '数据总览',
+                      icon: const Icon(Icons.insights_outlined),
+                      onPressed: () =>
+                          _openStats(libraryId, _libName(libraryId)),
+                    ),
+                ],
               ),
             ),
             SizedBox(

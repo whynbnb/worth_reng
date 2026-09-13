@@ -23,7 +23,6 @@ class StatsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text('数据总览 · $libraryName'),
-        centerTitle: false,
       ),
       body: Center(
         child: ConstrainedBox(

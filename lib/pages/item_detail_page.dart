@@ -45,8 +45,8 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
     final scheme = Theme.of(context).colorScheme;
     final category = ItemCategory.of(_category?.name ?? '其他');
     return Scaffold(
+      // 物品名在正文中已大字展示，顶栏只留操作
       appBar: AppBar(
-        title: Text(_item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
             tooltip: '编辑',
