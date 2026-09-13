@@ -6,9 +6,9 @@ import '../state/app_state.dart';
 import '../utils/breakpoints.dart';
 import '../widgets/item_card.dart';
 import '../widgets/library_sidebar.dart';
-import '../widgets/stats_bar.dart';
 import 'item_detail_page.dart';
 import 'item_edit_page.dart';
+import 'stats_page.dart';
 
 enum StatusFilter { all, inUse, discarded }
 
@@ -73,7 +73,7 @@ class _HomePageState extends State<HomePage> {
                 actions: [
                   if (!compact)
                     Padding(
-                      padding: const EdgeInsets.only(right: 12),
+                      padding: const EdgeInsets.only(left: 4),
                       child: Center(
                         child: Text('Worth Reng',
                             style: Theme.of(context)
@@ -85,6 +85,14 @@ class _HomePageState extends State<HomePage> {
                                         .outline)),
                       ),
                     ),
+                  // 数据状态总览：单独入口，不再放置于主页
+                  IconButton(
+                    tooltip: '数据总览',
+                    icon: const Icon(Icons.insights_outlined),
+                    onPressed: () =>
+                        _openStats(lib.id, lib.name),
+                  ),
+                  const SizedBox(width: 4),
                 ],
               ),
               body: compact
@@ -126,7 +134,6 @@ class _HomePageState extends State<HomePage> {
         constraints: const BoxConstraints(maxWidth: Breakpoints.contentMax),
         child: Column(
           children: [
-            StatsBar(repository: _repo, libraryId: libraryId),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: TextField(
@@ -284,6 +291,16 @@ class _HomePageState extends State<HomePage> {
       builder: (_) => ItemDetailPage(item: item, repository: _repo),
     ));
     setState(() {}); // 刷新筛选结果
+  }
+
+  Future<void> _openStats(int libraryId, String libraryName) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => StatsPage(
+        repository: _repo,
+        libraryId: libraryId,
+        libraryName: libraryName,
+      ),
+    ));
   }
 
   Future<void> _openEditor(Item? item, int libraryId) async {

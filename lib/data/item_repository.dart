@@ -43,6 +43,19 @@ class Overview {
   );
 }
 
+/// 分类分布统计（数据总览页）
+class CategoryStat {
+  final String name;
+  final int count;
+  final double total;
+
+  const CategoryStat({
+    required this.name,
+    required this.count,
+    required this.total,
+  });
+}
+
 /// 待入库的图片（编辑页内存态）
 class PendingImage {
   final int? id; // 已存在于数据库中的图片
@@ -413,6 +426,33 @@ class ItemRepository {
         inUseSpent: inUseSpent,
         discardedSpent: discardedSpent,
       );
+    });
+  }
+
+  /// 分类分布：每个分类的物品数与花费合计（含“未分类”），按数量降序
+  Stream<List<CategoryStat>> watchCategoryBreakdown(int libraryId) {
+    final query = db.select(db.items).join([
+      leftOuterJoin(
+          db.categories, db.categories.id.equalsExp(db.items.categoryId)),
+    ]);
+    query.addColumns([
+      db.items.id.count(),
+      db.items.price.sum(),
+      db.categories.name,
+    ]);
+    query.where(db.items.libraryId.equals(libraryId));
+    query.groupBy([db.items.categoryId]);
+    return query.watch().map((rows) {
+      final stats = <CategoryStat>[];
+      for (final row in rows) {
+        stats.add(CategoryStat(
+          name: row.read(db.categories.name) ?? '未分类',
+          count: row.read(db.items.id.count()) ?? 0,
+          total: row.read(db.items.price.sum()) ?? 0.0,
+        ));
+      }
+      stats.sort((a, b) => b.count.compareTo(a.count));
+      return stats;
     });
   }
 }
