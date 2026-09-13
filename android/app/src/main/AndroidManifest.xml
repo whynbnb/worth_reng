@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 视觉 LLM 识别需要访问网络（release 构建不会自动获得该权限） -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="什么值得扔"
         android:name="${applicationName}"
