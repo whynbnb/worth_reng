@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:image/image.dart' as img;
 
 import 'database.dart';
+import 'item_repository.dart';
 import 'package:worth_reng/models/categories.dart';
 
 /// 演示数据：预置在「演示数据」库中。
@@ -17,7 +18,7 @@ Future<int> createDemoLibrary(AppDatabase db) async {
 /// 向指定库写入一组示例物品（含程序生成的占位图）
 Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
   final now = DateTime.now();
-  // 分类：每个库私有，演示库写入自己的分类副本
+  // 分类：每个库私有，演示库写入自己的分类副本；图书自动绑定元类型
   final catMap = <String, int>{};
   var order = 0;
   for (final name in ItemCategory.defaultNames) {
@@ -25,6 +26,7 @@ Future<void> seedDemoItems(AppDatabase db, int libraryId) async {
           CategoriesCompanion.insert(
             libraryId: libraryId,
             name: name,
+            metaType: Value(ItemRepository.metaTypeForName(name)),
             sortOrder: Value(order++),
           ),
         );

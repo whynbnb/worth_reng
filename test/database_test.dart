@@ -243,4 +243,74 @@ void main() {
       expect(demoCatIds, contains(wc.item.categoryId));
     }
   });
+
+  test('库设置：默认分类与单一分类模式', () async {
+    final lib = await addLib('设置库', seedCategories: true);
+    final bookId = await categoryByName(lib, '图书');
+
+    await repo.updateLibrarySettings(lib,
+        defaultCategoryId: bookId, singleCategory: true);
+    final stored = await repo.getLibrary(lib);
+    expect(stored!.defaultCategoryId, bookId);
+    expect(stored.singleCategory, isTrue);
+
+    // 分类被删除后默认分类自动置空（FK setNull）
+    await repo.deleteCategory(bookId);
+    expect((await repo.getLibrary(lib))?.defaultCategoryId, isNull);
+  });
+
+  test('分类元类型绑定：图书自动绑定，可手动设置/解除', () async {
+    final lib = await addLib('元类型库', seedCategories: true);
+    final cats = await repo.getCategories(lib);
+    final book = cats.singleWhere((c) => c.name == '图书');
+    // 名称恰好为「图书」的分类自动绑定图书元类型
+    expect(book.metaType, bookMetaType);
+    // 其他分类默认不绑定
+    final other = cats.singleWhere((c) => c.name == '电子产品');
+    expect(other.metaType, isNull);
+
+    // 手动绑定与解除
+    await repo.setCategoryMeta(other.id, bookMetaType);
+    expect(
+        (await repo.getCategories(lib))
+            .singleWhere((c) => c.id == other.id)
+            .metaType,
+        bookMetaType);
+    await repo.setCategoryMeta(other.id, null);
+    expect(
+        (await repo.getCategories(lib))
+            .singleWhere((c) => c.id == other.id)
+            .metaType,
+        isNull);
+  });
+
+  test('物品 extra 扩展字段（图书信息）可写入并读回', () async {
+    final lib = await addLib('图书库', seedCategories: true);
+    final id = await repo.insertItem(
+      ItemsCompanion.insert(
+        libraryId: lib,
+        categoryId: Value(await categoryByName(lib, '图书')),
+        name: '测试书',
+        price: const Value(59),
+        purchaseDate: DateTime(2024, 1, 1),
+        extra: const Value({
+          'author': '刘慈欣',
+          'publisher': '重庆出版社',
+          'isbn': '9787229123456',
+        }),
+      ),
+    );
+    final item = (await repo.getItem(id)).item;
+    expect(item.extra?['author'], '刘慈欣');
+    expect(item.extra?['publisher'], '重庆出版社');
+    expect(item.extra?['isbn'], '9787229123456');
+
+    // 更新后覆盖
+    final updated =
+        item.copyWith(extra: const Value({'author': '其他人'}));
+    await repo.updateItem(updated);
+    final after = (await repo.getItem(id)).item;
+    expect(after.extra?['author'], '其他人');
+    expect(after.extra?.containsKey('publisher'), isFalse);
+  });
 }

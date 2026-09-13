@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../data/item_repository.dart';
+import '../models/book_info.dart';
 import '../models/categories.dart';
 import '../services/image_service.dart';
 import '../services/llm_service.dart';
 import '../utils/breakpoints.dart';
 import '../utils/format.dart';
-import '../widgets/category_manager.dart';
 import '../widgets/image_viewer.dart';
 
 class ItemEditPage extends StatefulWidget {
@@ -39,9 +39,14 @@ class _ItemEditPageState extends State<ItemEditPage> {
   final _price = TextEditingController();
   final _lowestPrice = TextEditingController();
   final _notes = TextEditingController();
+  final _author = TextEditingController();
+  final _publisher = TextEditingController();
+  final _isbn = TextEditingController();
+  final _pubYear = TextEditingController();
 
   List<Category> _categories = [];
   int? _selectedCategoryId;
+  Library? _library;
   late DateTime _purchaseDate;
   bool _stillInUse = true;
   DateTime? _discardDate;
@@ -66,10 +71,15 @@ class _ItemEditPageState extends State<ItemEditPage> {
       _lowestPrice.text = _fmtPrice(item.lowestPrice);
       _notes.text = item.notes ?? '';
       _selectedCategoryId = item.categoryId;
+      final book = BookInfo.fromMap(item.extra ?? const {});
+      _author.text = book.author;
+      _publisher.text = book.publisher;
+      _isbn.text = book.isbn;
+      _pubYear.text = book.pubYear;
       _imagesLoading = true;
       _loadImages();
     }
-    _loadCategories();
+    _initLibrary().then((_) => _loadCategories());
   }
 
   @override
@@ -80,6 +90,10 @@ class _ItemEditPageState extends State<ItemEditPage> {
     _price.dispose();
     _lowestPrice.dispose();
     _notes.dispose();
+    _author.dispose();
+    _publisher.dispose();
+    _isbn.dispose();
+    _pubYear.dispose();
     _llm.close();
     super.dispose();
   }
@@ -180,6 +194,22 @@ class _ItemEditPageState extends State<ItemEditPage> {
       if (result.price != null) {
         _price.text = _fmtPrice(result.price);
       }
+      // 图书元类型：识别详情中的图书专属字段
+      if (_bookActive) {
+        void fill(TextEditingController c, List<String> hints) {
+          for (final e in result.details.entries) {
+            if (hints.any((h) => e.key.contains(h))) {
+              c.text = e.value;
+              return;
+            }
+          }
+        }
+
+        fill(_author, ['作者', '著者', '编者']);
+        fill(_publisher, ['出版社']);
+        fill(_isbn, ['ISBN', '书号']);
+        fill(_pubYear, ['出版年', '出版时间', '出版日期']);
+      }
       // 分类：匹配本库分类（精确名/包含关系）
       final matched = _matchCategory(result.category);
       if (matched != null) _selectedCategoryId = matched;
@@ -222,17 +252,65 @@ class _ItemEditPageState extends State<ItemEditPage> {
     return null;
   }
 
+  Future<void> _initLibrary() async {
+    final lib = await widget.repository.getLibrary(widget.libraryId);
+    if (!mounted) return;
+    setState(() => _library = lib);
+  }
+
   Future<void> _loadCategories() async {
     final list = await widget.repository.getCategories(widget.libraryId);
     if (!mounted) return;
+    final single = _library?.singleCategory ?? false;
+    final defaultId = _library?.defaultCategoryId;
+    bool valid(int? id) => id != null && list.any((c) => c.id == id);
     setState(() {
       _categories = list;
-      // 编辑时原分类可能已被删除；新物品时默认选第一个
-      if (_selectedCategoryId == null ||
-          !list.any((c) => c.id == _selectedCategoryId)) {
-        _selectedCategoryId = list.isEmpty ? null : list.first.id;
+      // 单一分类模式：强制使用库的默认分类
+      if (single && valid(defaultId)) {
+        _selectedCategoryId = defaultId;
+      } else if (!valid(_selectedCategoryId)) {
+        // 新物品 / 原分类已删除：优先默认分类，其次第一个
+        _selectedCategoryId = valid(defaultId)
+            ? defaultId
+            : (list.isEmpty ? null : list.first.id);
       }
     });
+  }
+
+  /// 当前选中的分类是否绑定了图书元类型（或物品本身已有图书信息）
+  bool get _bookActive {
+    Category? selected;
+    for (final c in _categories) {
+      if (c.id == _selectedCategoryId) {
+        selected = c;
+        break;
+      }
+    }
+    if (selected?.metaType == bookMetaType) return true;
+    return widget.item != null && BookInfo.inExtra(widget.item!.extra);
+  }
+
+  /// 组装物品扩展字段（图书信息写入，原有其他键保留）
+  Map<String, String> _buildExtra() {
+    final base = Map<String, String>.from(widget.item?.extra ?? const {});
+    for (final k in [
+      BookInfo.kAuthor,
+      BookInfo.kPublisher,
+      BookInfo.kIsbn,
+      BookInfo.kPubYear,
+    ]) {
+      base.remove(k);
+    }
+    if (_bookActive) {
+      base.addAll(BookInfo(
+        author: _author.text,
+        publisher: _publisher.text,
+        isbn: _isbn.text,
+        pubYear: _pubYear.text,
+      ).toMap());
+    }
+    return base;
   }
 
   Future<void> _loadImages() async {
@@ -355,64 +433,63 @@ class _ItemEditPageState extends State<ItemEditPage> {
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? '请填写名称' : null,
             ),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    initialValue: _selectedCategoryId,
-                    decoration: InputDecoration(
-                      labelText: '分类（本库独立，可选）',
-                      border: const OutlineInputBorder(),
-                      helperText: _categories.isEmpty
-                          ? '本库还没有分类，可点右侧设置添加'
-                          : '仅显示当前库的分类',
-                      suffixIcon: IconButton(
-                        tooltip: '管理本库分类',
-                        icon: const Icon(Icons.settings_outlined, size: 20),
-                        onPressed: () async {
-                          await CategoryManagerDialog.show(
-                            context,
-                            repository: widget.repository,
-                            libraryId: widget.libraryId,
-                          );
-                          _loadCategories();
-                        },
+            if (!(_library?.singleCategory ?? false)) ...[
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _selectedCategoryId,
+                      decoration: InputDecoration(
+                        labelText: '分类（本库独立，可选）',
+                        border: const OutlineInputBorder(),
+                        helperText: _categories.isEmpty
+                            ? '本库还没有分类，可在「库设置」中添加'
+                            : '仅显示当前库的分类',
+                      ),
+                      items: _categories
+                          .map((c) {
+                            final visual = ItemCategory.of(c.name);
+                            return DropdownMenuItem(
+                              value: c.id,
+                              child: Row(
+                                children: [
+                                  Icon(visual.icon,
+                                      size: 18, color: visual.color),
+                                  const SizedBox(width: 8),
+                                  Text(c.name),
+                                ],
+                              ),
+                            );
+                          })
+                          .toList(),
+                      onChanged: (v) =>
+                          setState(() => _selectedCategoryId = v),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _brand,
+                      decoration: const InputDecoration(
+                        labelText: '品牌（可选）',
+                        border: OutlineInputBorder(),
                       ),
                     ),
-                    items: _categories
-                        .map((c) {
-                          final visual = ItemCategory.of(c.name);
-                          return DropdownMenuItem(
-                            value: c.id,
-                            child: Row(
-                              children: [
-                                Icon(visual.icon,
-                                    size: 18, color: visual.color),
-                                const SizedBox(width: 8),
-                                Text(c.name),
-                              ],
-                            ),
-                          );
-                        })
-                        .toList(),
-                    onChanged: (v) =>
-                        setState(() => _selectedCategoryId = v),
                   ),
+                ],
+              ),
+            ] else ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _brand,
+                decoration: const InputDecoration(
+                  labelText: '品牌（可选）',
+                  border: OutlineInputBorder(),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _brand,
-                    decoration: const InputDecoration(
-                      labelText: '品牌（可选）',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
             const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -466,6 +543,62 @@ class _ItemEditPageState extends State<ItemEditPage> {
                     .textTheme
                     .bodySmall
                     ?.copyWith(color: Theme.of(context).colorScheme.outline)),
+            if (_bookActive) ...[
+              const SizedBox(height: 12),
+              Text('图书信息',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _author,
+                      decoration: const InputDecoration(
+                        labelText: '作者',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _pubYear,
+                      decoration: const InputDecoration(
+                        labelText: '出版年份',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _publisher,
+                      decoration: const InputDecoration(
+                        labelText: '出版社',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _isbn,
+                      decoration: const InputDecoration(
+                        labelText: 'ISBN',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 12),
             TextFormField(
               controller: _notes,
@@ -598,6 +731,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
           discardDate: Value(_stillInUse ? null : _discardDate),
           stillInUse: Value(_stillInUse),
           notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
+          extra: Value(_buildExtra()),
         ));
         await widget.repository.replaceImages(id, _images);
       } else {
@@ -612,6 +746,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
           discardDate: Value(_stillInUse ? null : _discardDate),
           stillInUse: _stillInUse,
           notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
+          extra: Value(_buildExtra()),
           updatedAt: DateTime.now(),
         );
         await widget.repository.updateItem(updated);

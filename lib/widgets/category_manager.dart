@@ -146,14 +146,45 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
   Widget _tile(BuildContext context, Category c) {
     final visual = ItemCategory.of(c.name);
     final scheme = Theme.of(context).colorScheme;
+    final metaName =
+        c.metaType == null ? null : kMetaTypeNames[c.metaType];
     return ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
       leading: Icon(visual.icon, color: visual.color),
-      title: Text(c.name),
+      title: Row(
+        children: [
+          Text(c.name),
+          if (metaName != null) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: scheme.tertiary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text('$metaName元类型',
+                  style:
+                      TextStyle(fontSize: 10, color: scheme.tertiary)),
+            ),
+          ],
+        ],
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          IconButton(
+            tooltip: '绑定元类型',
+            icon: Icon(
+              c.metaType == null
+                  ? Icons.link_off
+                  : Icons.link,
+              size: 18,
+              color: c.metaType == null ? null : scheme.tertiary,
+            ),
+            onPressed: () => _bindMeta(c),
+          ),
           IconButton(
             tooltip: '重命名',
             icon: const Icon(Icons.edit_outlined, size: 18),
@@ -167,6 +198,54 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
         ],
       ),
     );
+  }
+
+  /// 绑定 / 解除元类型（如把「漫画」绑定为图书，即拥有图书专属字段）
+  Future<void> _bindMeta(Category c) async {
+    // '' 表示不绑定（RadioGroup 不便直接使用 null 值）
+    String selected = c.metaType ?? '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('「${c.name}」绑定元类型'),
+          content: RadioGroup<String>(
+            groupValue: selected,
+            onChanged: (v) => setDialogState(() => selected = v ?? ''),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: '',
+                  title: const Text('不绑定'),
+                  subtitle: const Text('普通分类，无专属字段'),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: bookMetaType,
+                  secondary: const Icon(Icons.menu_book_outlined),
+                  title: const Text('图书'),
+                  subtitle: const Text('拥有 ISBN、出版社、作者等专属信息'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, c.metaType ?? ''),
+                child: const Text('取消')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, selected),
+                child: const Text('确定')),
+          ],
+        ),
+      ),
+    );
+    if (result == null) return;
+    final meta = result.isEmpty ? null : result;
+    if (meta == c.metaType) return;
+    await _repo.setCategoryMeta(c.id, meta);
   }
 
   /// 把还没添加的常用分类批量加入本库（已存在的跳过，不影响其他库）

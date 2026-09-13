@@ -110,6 +110,24 @@ class ItemRepository {
       (db.select(db.libraries)..orderBy([(t) => OrderingTerm.asc(t.id)]))
           .get();
 
+  Future<Library?> getLibrary(int id) =>
+      (db.select(db.libraries)..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+
+  /// 更新库设置：默认分类与单一分类模式
+  Future<void> updateLibrarySettings(
+    int id, {
+    int? defaultCategoryId,
+    required bool singleCategory,
+  }) {
+    return (db.update(db.libraries)..where((t) => t.id.equals(id))).write(
+      LibrariesCompanion(
+        defaultCategoryId: Value(defaultCategoryId),
+        singleCategory: Value(singleCategory),
+      ),
+    );
+  }
+
   Future<int> createLibrary(String name, {bool isDemo = false}) {
     return db.into(db.libraries).insert(
           LibrariesCompanion.insert(name: name, isDemo: Value(isDemo)),
@@ -139,7 +157,8 @@ class ItemRepository {
 
   // ---------- 分类（每个库独立） ----------
 
-  /// 新建库时写入一份默认分类（每库一份独立副本，不共享）
+  /// 新建库时写入一份默认分类（每库一份独立副本，不共享）；
+  /// 名称匹配元类型的分类自动绑定
   Future<void> seedDefaultCategories(int libraryId) async {
     final existing = await countCategories(libraryId);
     if (existing > 0) return;
@@ -149,11 +168,16 @@ class ItemRepository {
             CategoriesCompanion.insert(
               libraryId: libraryId,
               name: name,
+              metaType: Value(metaTypeForName(name)),
               sortOrder: Value(order++),
             ),
           );
     }
   }
+
+  /// 按名称推断元类型绑定（「图书」自动绑定图书元类型）
+  static String? metaTypeForName(String name) =>
+      name.trim() == '图书' ? bookMetaType : null;
 
   Future<int> countCategories(int libraryId) {
     final query = db.selectOnly(db.categories)
@@ -186,14 +210,22 @@ class ItemRepository {
       (db.select(db.categories)..where((t) => t.id.equals(id)))
           .getSingleOrNull();
 
-  Future<int> insertCategory(int libraryId, String name) {
+  Future<int> insertCategory(int libraryId, String name,
+      {String? metaType}) {
     return db.into(db.categories).insert(
           CategoriesCompanion.insert(
             libraryId: libraryId,
             name: name.trim(),
+            metaType: Value(metaType ?? ItemRepository.metaTypeForName(name)),
             sortOrder: Value(999),
           ),
         );
+  }
+
+  /// 设置分类绑定的元类型（null 解除绑定）
+  Future<void> setCategoryMeta(int categoryId, String? metaType) {
+    return (db.update(db.categories)..where((t) => t.id.equals(categoryId)))
+        .write(CategoriesCompanion(metaType: Value(metaType)));
   }
 
   Future<void> renameCategory(int id, String name) {

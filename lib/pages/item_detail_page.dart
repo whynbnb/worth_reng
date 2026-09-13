@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../data/item_repository.dart';
+import '../models/book_info.dart';
 import '../models/categories.dart';
 import '../utils/breakpoints.dart';
 import '../utils/format.dart';
@@ -157,6 +158,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
   // ---------- 信息 ----------
 
   Widget _infoCard() {
+    final book = BookInfo.fromMap(_item.extra ?? const {});
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -172,6 +174,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             if (_category != null) _row('分类', _category!.name),
             if (_item.brand != null && _item.brand!.trim().isNotEmpty)
               _row('品牌', _item.brand!),
+            if (book.author.isNotEmpty) _row('作者', book.author),
+            if (book.publisher.isNotEmpty) _row('出版社', book.publisher),
+            if (book.isbn.isNotEmpty) _row('ISBN', book.isbn),
+            if (book.pubYear.isNotEmpty) _row('出版年份', book.pubYear),
             if (_item.notes != null && _item.notes!.trim().isNotEmpty)
               _row('备注', _item.notes!, maxLines: 5),
           ],

@@ -3,6 +3,403 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class $CategoriesTable extends Categories
+    with TableInfo<$CategoriesTable, Category> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _libraryIdMeta = const VerificationMeta(
+    'libraryId',
+  );
+  @override
+  late final GeneratedColumn<int> libraryId = GeneratedColumn<int>(
+    'library_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _metaTypeMeta = const VerificationMeta(
+    'metaType',
+  );
+  @override
+  late final GeneratedColumn<String> metaType = GeneratedColumn<String>(
+    'meta_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    libraryId,
+    name,
+    metaType,
+    sortOrder,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Category> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('library_id')) {
+      context.handle(
+        _libraryIdMeta,
+        libraryId.isAcceptableOrUnknown(data['library_id']!, _libraryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_libraryIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('meta_type')) {
+      context.handle(
+        _metaTypeMeta,
+        metaType.isAcceptableOrUnknown(data['meta_type']!, _metaTypeMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Category map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Category(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      libraryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}library_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      metaType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meta_type'],
+      ),
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CategoriesTable createAlias(String alias) {
+    return $CategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class Category extends DataClass implements Insertable<Category> {
+  final int id;
+  final int libraryId;
+  final String name;
+
+  /// 绑定的元类型（如 [bookMetaType]）；null 表示普通分类
+  final String? metaType;
+  final int sortOrder;
+  final DateTime createdAt;
+  const Category({
+    required this.id,
+    required this.libraryId,
+    required this.name,
+    this.metaType,
+    required this.sortOrder,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['library_id'] = Variable<int>(libraryId);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || metaType != null) {
+      map['meta_type'] = Variable<String>(metaType);
+    }
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CategoriesCompanion toCompanion(bool nullToAbsent) {
+    return CategoriesCompanion(
+      id: Value(id),
+      libraryId: Value(libraryId),
+      name: Value(name),
+      metaType: metaType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metaType),
+      sortOrder: Value(sortOrder),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory Category.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Category(
+      id: serializer.fromJson<int>(json['id']),
+      libraryId: serializer.fromJson<int>(json['libraryId']),
+      name: serializer.fromJson<String>(json['name']),
+      metaType: serializer.fromJson<String?>(json['metaType']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'libraryId': serializer.toJson<int>(libraryId),
+      'name': serializer.toJson<String>(name),
+      'metaType': serializer.toJson<String?>(metaType),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  Category copyWith({
+    int? id,
+    int? libraryId,
+    String? name,
+    Value<String?> metaType = const Value.absent(),
+    int? sortOrder,
+    DateTime? createdAt,
+  }) => Category(
+    id: id ?? this.id,
+    libraryId: libraryId ?? this.libraryId,
+    name: name ?? this.name,
+    metaType: metaType.present ? metaType.value : this.metaType,
+    sortOrder: sortOrder ?? this.sortOrder,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  Category copyWithCompanion(CategoriesCompanion data) {
+    return Category(
+      id: data.id.present ? data.id.value : this.id,
+      libraryId: data.libraryId.present ? data.libraryId.value : this.libraryId,
+      name: data.name.present ? data.name.value : this.name,
+      metaType: data.metaType.present ? data.metaType.value : this.metaType,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Category(')
+          ..write('id: $id, ')
+          ..write('libraryId: $libraryId, ')
+          ..write('name: $name, ')
+          ..write('metaType: $metaType, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, libraryId, name, metaType, sortOrder, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Category &&
+          other.id == this.id &&
+          other.libraryId == this.libraryId &&
+          other.name == this.name &&
+          other.metaType == this.metaType &&
+          other.sortOrder == this.sortOrder &&
+          other.createdAt == this.createdAt);
+}
+
+class CategoriesCompanion extends UpdateCompanion<Category> {
+  final Value<int> id;
+  final Value<int> libraryId;
+  final Value<String> name;
+  final Value<String?> metaType;
+  final Value<int> sortOrder;
+  final Value<DateTime> createdAt;
+  const CategoriesCompanion({
+    this.id = const Value.absent(),
+    this.libraryId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.metaType = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  CategoriesCompanion.insert({
+    this.id = const Value.absent(),
+    required int libraryId,
+    required String name,
+    this.metaType = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : libraryId = Value(libraryId),
+       name = Value(name);
+  static Insertable<Category> custom({
+    Expression<int>? id,
+    Expression<int>? libraryId,
+    Expression<String>? name,
+    Expression<String>? metaType,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (libraryId != null) 'library_id': libraryId,
+      if (name != null) 'name': name,
+      if (metaType != null) 'meta_type': metaType,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  CategoriesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? libraryId,
+    Value<String>? name,
+    Value<String?>? metaType,
+    Value<int>? sortOrder,
+    Value<DateTime>? createdAt,
+  }) {
+    return CategoriesCompanion(
+      id: id ?? this.id,
+      libraryId: libraryId ?? this.libraryId,
+      name: name ?? this.name,
+      metaType: metaType ?? this.metaType,
+      sortOrder: sortOrder ?? this.sortOrder,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (libraryId.present) {
+      map['library_id'] = Variable<int>(libraryId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (metaType.present) {
+      map['meta_type'] = Variable<String>(metaType.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('libraryId: $libraryId, ')
+          ..write('name: $name, ')
+          ..write('metaType: $metaType, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $LibrariesTable extends Libraries
     with TableInfo<$LibrariesTable, Library> {
   @override
@@ -44,6 +441,35 @@ class $LibrariesTable extends Libraries
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _defaultCategoryIdMeta = const VerificationMeta(
+    'defaultCategoryId',
+  );
+  @override
+  late final GeneratedColumn<int> defaultCategoryId = GeneratedColumn<int>(
+    'default_category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES categories (id) ON UPDATE CASCADE ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _singleCategoryMeta = const VerificationMeta(
+    'singleCategory',
+  );
+  @override
+  late final GeneratedColumn<bool> singleCategory = GeneratedColumn<bool>(
+    'single_category',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("single_category" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -57,7 +483,14 @@ class $LibrariesTable extends Libraries
     defaultValue: currentDateAndTime,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, name, isDemo, createdAt];
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    isDemo,
+    defaultCategoryId,
+    singleCategory,
+    createdAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -87,6 +520,24 @@ class $LibrariesTable extends Libraries
         isDemo.isAcceptableOrUnknown(data['is_demo']!, _isDemoMeta),
       );
     }
+    if (data.containsKey('default_category_id')) {
+      context.handle(
+        _defaultCategoryIdMeta,
+        defaultCategoryId.isAcceptableOrUnknown(
+          data['default_category_id']!,
+          _defaultCategoryIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('single_category')) {
+      context.handle(
+        _singleCategoryMeta,
+        singleCategory.isAcceptableOrUnknown(
+          data['single_category']!,
+          _singleCategoryMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -114,6 +565,14 @@ class $LibrariesTable extends Libraries
         DriftSqlType.bool,
         data['${effectivePrefix}is_demo'],
       )!,
+      defaultCategoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}default_category_id'],
+      ),
+      singleCategory: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}single_category'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -133,11 +592,19 @@ class Library extends DataClass implements Insertable<Library> {
 
   /// 是否为演示库（仅用于标记展示）
   final bool isDemo;
+
+  /// 新建物品时默认选中的分类；分类被删除时自动置空
+  final int? defaultCategoryId;
+
+  /// 单一分类模式：整个库共用一个分类，录入时不再出现分类选择
+  final bool singleCategory;
   final DateTime createdAt;
   const Library({
     required this.id,
     required this.name,
     required this.isDemo,
+    this.defaultCategoryId,
+    required this.singleCategory,
     required this.createdAt,
   });
   @override
@@ -146,6 +613,10 @@ class Library extends DataClass implements Insertable<Library> {
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
     map['is_demo'] = Variable<bool>(isDemo);
+    if (!nullToAbsent || defaultCategoryId != null) {
+      map['default_category_id'] = Variable<int>(defaultCategoryId);
+    }
+    map['single_category'] = Variable<bool>(singleCategory);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -155,6 +626,10 @@ class Library extends DataClass implements Insertable<Library> {
       id: Value(id),
       name: Value(name),
       isDemo: Value(isDemo),
+      defaultCategoryId: defaultCategoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(defaultCategoryId),
+      singleCategory: Value(singleCategory),
       createdAt: Value(createdAt),
     );
   }
@@ -168,6 +643,8 @@ class Library extends DataClass implements Insertable<Library> {
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       isDemo: serializer.fromJson<bool>(json['isDemo']),
+      defaultCategoryId: serializer.fromJson<int?>(json['defaultCategoryId']),
+      singleCategory: serializer.fromJson<bool>(json['singleCategory']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -178,6 +655,8 @@ class Library extends DataClass implements Insertable<Library> {
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
       'isDemo': serializer.toJson<bool>(isDemo),
+      'defaultCategoryId': serializer.toJson<int?>(defaultCategoryId),
+      'singleCategory': serializer.toJson<bool>(singleCategory),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -186,11 +665,17 @@ class Library extends DataClass implements Insertable<Library> {
     int? id,
     String? name,
     bool? isDemo,
+    Value<int?> defaultCategoryId = const Value.absent(),
+    bool? singleCategory,
     DateTime? createdAt,
   }) => Library(
     id: id ?? this.id,
     name: name ?? this.name,
     isDemo: isDemo ?? this.isDemo,
+    defaultCategoryId: defaultCategoryId.present
+        ? defaultCategoryId.value
+        : this.defaultCategoryId,
+    singleCategory: singleCategory ?? this.singleCategory,
     createdAt: createdAt ?? this.createdAt,
   );
   Library copyWithCompanion(LibrariesCompanion data) {
@@ -198,6 +683,12 @@ class Library extends DataClass implements Insertable<Library> {
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       isDemo: data.isDemo.present ? data.isDemo.value : this.isDemo,
+      defaultCategoryId: data.defaultCategoryId.present
+          ? data.defaultCategoryId.value
+          : this.defaultCategoryId,
+      singleCategory: data.singleCategory.present
+          ? data.singleCategory.value
+          : this.singleCategory,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -208,13 +699,22 @@ class Library extends DataClass implements Insertable<Library> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('isDemo: $isDemo, ')
+          ..write('defaultCategoryId: $defaultCategoryId, ')
+          ..write('singleCategory: $singleCategory, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, isDemo, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    isDemo,
+    defaultCategoryId,
+    singleCategory,
+    createdAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -222,6 +722,8 @@ class Library extends DataClass implements Insertable<Library> {
           other.id == this.id &&
           other.name == this.name &&
           other.isDemo == this.isDemo &&
+          other.defaultCategoryId == this.defaultCategoryId &&
+          other.singleCategory == this.singleCategory &&
           other.createdAt == this.createdAt);
 }
 
@@ -229,29 +731,39 @@ class LibrariesCompanion extends UpdateCompanion<Library> {
   final Value<int> id;
   final Value<String> name;
   final Value<bool> isDemo;
+  final Value<int?> defaultCategoryId;
+  final Value<bool> singleCategory;
   final Value<DateTime> createdAt;
   const LibrariesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.isDemo = const Value.absent(),
+    this.defaultCategoryId = const Value.absent(),
+    this.singleCategory = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   LibrariesCompanion.insert({
     this.id = const Value.absent(),
     required String name,
     this.isDemo = const Value.absent(),
+    this.defaultCategoryId = const Value.absent(),
+    this.singleCategory = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Library> custom({
     Expression<int>? id,
     Expression<String>? name,
     Expression<bool>? isDemo,
+    Expression<int>? defaultCategoryId,
+    Expression<bool>? singleCategory,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (isDemo != null) 'is_demo': isDemo,
+      if (defaultCategoryId != null) 'default_category_id': defaultCategoryId,
+      if (singleCategory != null) 'single_category': singleCategory,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -260,12 +772,16 @@ class LibrariesCompanion extends UpdateCompanion<Library> {
     Value<int>? id,
     Value<String>? name,
     Value<bool>? isDemo,
+    Value<int?>? defaultCategoryId,
+    Value<bool>? singleCategory,
     Value<DateTime>? createdAt,
   }) {
     return LibrariesCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       isDemo: isDemo ?? this.isDemo,
+      defaultCategoryId: defaultCategoryId ?? this.defaultCategoryId,
+      singleCategory: singleCategory ?? this.singleCategory,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -282,6 +798,12 @@ class LibrariesCompanion extends UpdateCompanion<Library> {
     if (isDemo.present) {
       map['is_demo'] = Variable<bool>(isDemo.value);
     }
+    if (defaultCategoryId.present) {
+      map['default_category_id'] = Variable<int>(defaultCategoryId.value);
+    }
+    if (singleCategory.present) {
+      map['single_category'] = Variable<bool>(singleCategory.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -294,355 +816,8 @@ class LibrariesCompanion extends UpdateCompanion<Library> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('isDemo: $isDemo, ')
-          ..write('createdAt: $createdAt')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $CategoriesTable extends Categories
-    with TableInfo<$CategoriesTable, Category> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $CategoriesTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
-  );
-  static const VerificationMeta _libraryIdMeta = const VerificationMeta(
-    'libraryId',
-  );
-  @override
-  late final GeneratedColumn<int> libraryId = GeneratedColumn<int>(
-    'library_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES libraries (id) ON UPDATE CASCADE ON DELETE CASCADE',
-    ),
-  );
-  static const VerificationMeta _nameMeta = const VerificationMeta('name');
-  @override
-  late final GeneratedColumn<String> name = GeneratedColumn<String>(
-    'name',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
-    'sortOrder',
-  );
-  @override
-  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
-    'sort_order',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(0),
-  );
-  static const VerificationMeta _createdAtMeta = const VerificationMeta(
-    'createdAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-    'created_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-    defaultValue: currentDateAndTime,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    libraryId,
-    name,
-    sortOrder,
-    createdAt,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'categories';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<Category> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    }
-    if (data.containsKey('library_id')) {
-      context.handle(
-        _libraryIdMeta,
-        libraryId.isAcceptableOrUnknown(data['library_id']!, _libraryIdMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_libraryIdMeta);
-    }
-    if (data.containsKey('name')) {
-      context.handle(
-        _nameMeta,
-        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_nameMeta);
-    }
-    if (data.containsKey('sort_order')) {
-      context.handle(
-        _sortOrderMeta,
-        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
-      );
-    }
-    if (data.containsKey('created_at')) {
-      context.handle(
-        _createdAtMeta,
-        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  Category map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Category(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}id'],
-      )!,
-      libraryId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}library_id'],
-      )!,
-      name: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}name'],
-      )!,
-      sortOrder: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}sort_order'],
-      )!,
-      createdAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}created_at'],
-      )!,
-    );
-  }
-
-  @override
-  $CategoriesTable createAlias(String alias) {
-    return $CategoriesTable(attachedDatabase, alias);
-  }
-}
-
-class Category extends DataClass implements Insertable<Category> {
-  final int id;
-  final int libraryId;
-  final String name;
-  final int sortOrder;
-  final DateTime createdAt;
-  const Category({
-    required this.id,
-    required this.libraryId,
-    required this.name,
-    required this.sortOrder,
-    required this.createdAt,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['library_id'] = Variable<int>(libraryId);
-    map['name'] = Variable<String>(name);
-    map['sort_order'] = Variable<int>(sortOrder);
-    map['created_at'] = Variable<DateTime>(createdAt);
-    return map;
-  }
-
-  CategoriesCompanion toCompanion(bool nullToAbsent) {
-    return CategoriesCompanion(
-      id: Value(id),
-      libraryId: Value(libraryId),
-      name: Value(name),
-      sortOrder: Value(sortOrder),
-      createdAt: Value(createdAt),
-    );
-  }
-
-  factory Category.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Category(
-      id: serializer.fromJson<int>(json['id']),
-      libraryId: serializer.fromJson<int>(json['libraryId']),
-      name: serializer.fromJson<String>(json['name']),
-      sortOrder: serializer.fromJson<int>(json['sortOrder']),
-      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'libraryId': serializer.toJson<int>(libraryId),
-      'name': serializer.toJson<String>(name),
-      'sortOrder': serializer.toJson<int>(sortOrder),
-      'createdAt': serializer.toJson<DateTime>(createdAt),
-    };
-  }
-
-  Category copyWith({
-    int? id,
-    int? libraryId,
-    String? name,
-    int? sortOrder,
-    DateTime? createdAt,
-  }) => Category(
-    id: id ?? this.id,
-    libraryId: libraryId ?? this.libraryId,
-    name: name ?? this.name,
-    sortOrder: sortOrder ?? this.sortOrder,
-    createdAt: createdAt ?? this.createdAt,
-  );
-  Category copyWithCompanion(CategoriesCompanion data) {
-    return Category(
-      id: data.id.present ? data.id.value : this.id,
-      libraryId: data.libraryId.present ? data.libraryId.value : this.libraryId,
-      name: data.name.present ? data.name.value : this.name,
-      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
-      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('Category(')
-          ..write('id: $id, ')
-          ..write('libraryId: $libraryId, ')
-          ..write('name: $name, ')
-          ..write('sortOrder: $sortOrder, ')
-          ..write('createdAt: $createdAt')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(id, libraryId, name, sortOrder, createdAt);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Category &&
-          other.id == this.id &&
-          other.libraryId == this.libraryId &&
-          other.name == this.name &&
-          other.sortOrder == this.sortOrder &&
-          other.createdAt == this.createdAt);
-}
-
-class CategoriesCompanion extends UpdateCompanion<Category> {
-  final Value<int> id;
-  final Value<int> libraryId;
-  final Value<String> name;
-  final Value<int> sortOrder;
-  final Value<DateTime> createdAt;
-  const CategoriesCompanion({
-    this.id = const Value.absent(),
-    this.libraryId = const Value.absent(),
-    this.name = const Value.absent(),
-    this.sortOrder = const Value.absent(),
-    this.createdAt = const Value.absent(),
-  });
-  CategoriesCompanion.insert({
-    this.id = const Value.absent(),
-    required int libraryId,
-    required String name,
-    this.sortOrder = const Value.absent(),
-    this.createdAt = const Value.absent(),
-  }) : libraryId = Value(libraryId),
-       name = Value(name);
-  static Insertable<Category> custom({
-    Expression<int>? id,
-    Expression<int>? libraryId,
-    Expression<String>? name,
-    Expression<int>? sortOrder,
-    Expression<DateTime>? createdAt,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (libraryId != null) 'library_id': libraryId,
-      if (name != null) 'name': name,
-      if (sortOrder != null) 'sort_order': sortOrder,
-      if (createdAt != null) 'created_at': createdAt,
-    });
-  }
-
-  CategoriesCompanion copyWith({
-    Value<int>? id,
-    Value<int>? libraryId,
-    Value<String>? name,
-    Value<int>? sortOrder,
-    Value<DateTime>? createdAt,
-  }) {
-    return CategoriesCompanion(
-      id: id ?? this.id,
-      libraryId: libraryId ?? this.libraryId,
-      name: name ?? this.name,
-      sortOrder: sortOrder ?? this.sortOrder,
-      createdAt: createdAt ?? this.createdAt,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
-    if (libraryId.present) {
-      map['library_id'] = Variable<int>(libraryId.value);
-    }
-    if (name.present) {
-      map['name'] = Variable<String>(name.value);
-    }
-    if (sortOrder.present) {
-      map['sort_order'] = Variable<int>(sortOrder.value);
-    }
-    if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('CategoriesCompanion(')
-          ..write('id: $id, ')
-          ..write('libraryId: $libraryId, ')
-          ..write('name: $name, ')
-          ..write('sortOrder: $sortOrder, ')
+          ..write('defaultCategoryId: $defaultCategoryId, ')
+          ..write('singleCategory: $singleCategory, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -790,6 +965,15 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<Map<String, String>?, String>
+  extra = GeneratedColumn<String>(
+    'extra',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<Map<String, String>?>($ItemsTable.$converterextran);
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -828,6 +1012,7 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     discardDate,
     stillInUse,
     notes,
+    extra,
     createdAt,
     updatedAt,
   ];
@@ -1002,6 +1187,12 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
       ),
+      extra: $ItemsTable.$converterextran.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}extra'],
+        ),
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1017,6 +1208,11 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
   $ItemsTable createAlias(String alias) {
     return $ItemsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<Map<String, String>, String> $converterextra =
+      const ExtraMapConverter();
+  static TypeConverter<Map<String, String>?, String?> $converterextran =
+      NullAwareTypeConverter.wrap($converterextra);
 }
 
 class Item extends DataClass implements Insertable<Item> {
@@ -1044,6 +1240,9 @@ class Item extends DataClass implements Insertable<Item> {
   /// 是否还在使用
   final bool stillInUse;
   final String? notes;
+
+  /// 元类型扩展字段（JSON），图书等元类型的专属信息
+  final Map<String, String>? extra;
   final DateTime createdAt;
   final DateTime updatedAt;
   const Item({
@@ -1059,6 +1258,7 @@ class Item extends DataClass implements Insertable<Item> {
     this.discardDate,
     required this.stillInUse,
     this.notes,
+    this.extra,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -1090,6 +1290,11 @@ class Item extends DataClass implements Insertable<Item> {
     map['still_in_use'] = Variable<bool>(stillInUse);
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
+    }
+    if (!nullToAbsent || extra != null) {
+      map['extra'] = Variable<String>(
+        $ItemsTable.$converterextran.toSql(extra),
+      );
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -1124,6 +1329,9 @@ class Item extends DataClass implements Insertable<Item> {
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
+      extra: extra == null && nullToAbsent
+          ? const Value.absent()
+          : Value(extra),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -1147,6 +1355,7 @@ class Item extends DataClass implements Insertable<Item> {
       discardDate: serializer.fromJson<DateTime?>(json['discardDate']),
       stillInUse: serializer.fromJson<bool>(json['stillInUse']),
       notes: serializer.fromJson<String?>(json['notes']),
+      extra: serializer.fromJson<Map<String, String>?>(json['extra']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -1167,6 +1376,7 @@ class Item extends DataClass implements Insertable<Item> {
       'discardDate': serializer.toJson<DateTime?>(discardDate),
       'stillInUse': serializer.toJson<bool>(stillInUse),
       'notes': serializer.toJson<String?>(notes),
+      'extra': serializer.toJson<Map<String, String>?>(extra),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -1185,6 +1395,7 @@ class Item extends DataClass implements Insertable<Item> {
     Value<DateTime?> discardDate = const Value.absent(),
     bool? stillInUse,
     Value<String?> notes = const Value.absent(),
+    Value<Map<String, String>?> extra = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => Item(
@@ -1202,6 +1413,7 @@ class Item extends DataClass implements Insertable<Item> {
     discardDate: discardDate.present ? discardDate.value : this.discardDate,
     stillInUse: stillInUse ?? this.stillInUse,
     notes: notes.present ? notes.value : this.notes,
+    extra: extra.present ? extra.value : this.extra,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -1231,6 +1443,7 @@ class Item extends DataClass implements Insertable<Item> {
           ? data.stillInUse.value
           : this.stillInUse,
       notes: data.notes.present ? data.notes.value : this.notes,
+      extra: data.extra.present ? data.extra.value : this.extra,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1251,6 +1464,7 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('discardDate: $discardDate, ')
           ..write('stillInUse: $stillInUse, ')
           ..write('notes: $notes, ')
+          ..write('extra: $extra, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1271,6 +1485,7 @@ class Item extends DataClass implements Insertable<Item> {
     discardDate,
     stillInUse,
     notes,
+    extra,
     createdAt,
     updatedAt,
   );
@@ -1290,6 +1505,7 @@ class Item extends DataClass implements Insertable<Item> {
           other.discardDate == this.discardDate &&
           other.stillInUse == this.stillInUse &&
           other.notes == this.notes &&
+          other.extra == this.extra &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -1307,6 +1523,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<DateTime?> discardDate;
   final Value<bool> stillInUse;
   final Value<String?> notes;
+  final Value<Map<String, String>?> extra;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const ItemsCompanion({
@@ -1322,6 +1539,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.discardDate = const Value.absent(),
     this.stillInUse = const Value.absent(),
     this.notes = const Value.absent(),
+    this.extra = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -1338,6 +1556,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.discardDate = const Value.absent(),
     this.stillInUse = const Value.absent(),
     this.notes = const Value.absent(),
+    this.extra = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   }) : libraryId = Value(libraryId),
@@ -1356,6 +1575,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<DateTime>? discardDate,
     Expression<bool>? stillInUse,
     Expression<String>? notes,
+    Expression<String>? extra,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -1372,6 +1592,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (discardDate != null) 'discard_date': discardDate,
       if (stillInUse != null) 'still_in_use': stillInUse,
       if (notes != null) 'notes': notes,
+      if (extra != null) 'extra': extra,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -1390,6 +1611,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<DateTime?>? discardDate,
     Value<bool>? stillInUse,
     Value<String?>? notes,
+    Value<Map<String, String>?>? extra,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -1406,6 +1628,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       discardDate: discardDate ?? this.discardDate,
       stillInUse: stillInUse ?? this.stillInUse,
       notes: notes ?? this.notes,
+      extra: extra ?? this.extra,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -1450,6 +1673,11 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
+    if (extra.present) {
+      map['extra'] = Variable<String>(
+        $ItemsTable.$converterextran.toSql(extra.value),
+      );
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1474,6 +1702,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('discardDate: $discardDate, ')
           ..write('stillInUse: $stillInUse, ')
           ..write('notes: $notes, ')
+          ..write('extra: $extra, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -2783,8 +3012,8 @@ class LlmConfigsCompanion extends UpdateCompanion<LlmConfig> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
-  late final $LibrariesTable libraries = $LibrariesTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
+  late final $LibrariesTable libraries = $LibrariesTable(this);
   late final $ItemsTable items = $ItemsTable(this);
   late final $ItemImagesTable itemImages = $ItemImagesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
@@ -2794,8 +3023,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
-    libraries,
     categories,
+    libraries,
     items,
     itemImages,
     appSettings,
@@ -2805,17 +3034,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
     WritePropagation(
       on: TableUpdateQuery.onTableName(
-        'libraries',
+        'categories',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('categories', kind: UpdateKind.delete)],
+      result: [TableUpdate('libraries', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
-        'libraries',
+        'categories',
         limitUpdateKind: UpdateKind.update,
       ),
-      result: [TableUpdate('categories', kind: UpdateKind.update)],
+      result: [TableUpdate('libraries', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -2855,11 +3084,415 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ]);
 }
 
+typedef $$CategoriesTableCreateCompanionBuilder =
+    CategoriesCompanion Function({
+      Value<int> id,
+      required int libraryId,
+      required String name,
+      Value<String?> metaType,
+      Value<int> sortOrder,
+      Value<DateTime> createdAt,
+    });
+typedef $$CategoriesTableUpdateCompanionBuilder =
+    CategoriesCompanion Function({
+      Value<int> id,
+      Value<int> libraryId,
+      Value<String> name,
+      Value<String?> metaType,
+      Value<int> sortOrder,
+      Value<DateTime> createdAt,
+    });
+
+final class $$CategoriesTableReferences
+    extends BaseReferences<_$AppDatabase, $CategoriesTable, Category> {
+  $$CategoriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$LibrariesTable, List<Library>>
+  _librariesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.libraries,
+    aliasName: $_aliasNameGenerator(
+      db.categories.id,
+      db.libraries.defaultCategoryId,
+    ),
+  );
+
+  $$LibrariesTableProcessedTableManager get librariesRefs {
+    final manager = $$LibrariesTableTableManager(
+      $_db,
+      $_db.libraries,
+    ).filter((f) => f.defaultCategoryId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_librariesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ItemsTable, List<Item>> _itemsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.items,
+    aliasName: $_aliasNameGenerator(db.categories.id, db.items.categoryId),
+  );
+
+  $$ItemsTableProcessedTableManager get itemsRefs {
+    final manager = $$ItemsTableTableManager(
+      $_db,
+      $_db.items,
+    ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_itemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$CategoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CategoriesTable> {
+  $$CategoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get libraryId => $composableBuilder(
+    column: $table.libraryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metaType => $composableBuilder(
+    column: $table.metaType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> librariesRefs(
+    Expression<bool> Function($$LibrariesTableFilterComposer f) f,
+  ) {
+    final $$LibrariesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.libraries,
+      getReferencedColumn: (t) => t.defaultCategoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LibrariesTableFilterComposer(
+            $db: $db,
+            $table: $db.libraries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> itemsRefs(
+    Expression<bool> Function($$ItemsTableFilterComposer f) f,
+  ) {
+    final $$ItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CategoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CategoriesTable> {
+  $$CategoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get libraryId => $composableBuilder(
+    column: $table.libraryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metaType => $composableBuilder(
+    column: $table.metaType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CategoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CategoriesTable> {
+  $$CategoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get libraryId =>
+      $composableBuilder(column: $table.libraryId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get metaType =>
+      $composableBuilder(column: $table.metaType, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> librariesRefs<T extends Object>(
+    Expression<T> Function($$LibrariesTableAnnotationComposer a) f,
+  ) {
+    final $$LibrariesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.libraries,
+      getReferencedColumn: (t) => t.defaultCategoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LibrariesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.libraries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> itemsRefs<T extends Object>(
+    Expression<T> Function($$ItemsTableAnnotationComposer a) f,
+  ) {
+    final $$ItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CategoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CategoriesTable,
+          Category,
+          $$CategoriesTableFilterComposer,
+          $$CategoriesTableOrderingComposer,
+          $$CategoriesTableAnnotationComposer,
+          $$CategoriesTableCreateCompanionBuilder,
+          $$CategoriesTableUpdateCompanionBuilder,
+          (Category, $$CategoriesTableReferences),
+          Category,
+          PrefetchHooks Function({bool librariesRefs, bool itemsRefs})
+        > {
+  $$CategoriesTableTableManager(_$AppDatabase db, $CategoriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CategoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CategoriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CategoriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> libraryId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> metaType = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => CategoriesCompanion(
+                id: id,
+                libraryId: libraryId,
+                name: name,
+                metaType: metaType,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int libraryId,
+                required String name,
+                Value<String?> metaType = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => CategoriesCompanion.insert(
+                id: id,
+                libraryId: libraryId,
+                name: name,
+                metaType: metaType,
+                sortOrder: sortOrder,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$CategoriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({librariesRefs = false, itemsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (librariesRefs) db.libraries,
+                if (itemsRefs) db.items,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (librariesRefs)
+                    await $_getPrefetchedData<
+                      Category,
+                      $CategoriesTable,
+                      Library
+                    >(
+                      currentTable: table,
+                      referencedTable: $$CategoriesTableReferences
+                          ._librariesRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$CategoriesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).librariesRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where(
+                            (e) => e.defaultCategoryId == item.id,
+                          ),
+                      typedResults: items,
+                    ),
+                  if (itemsRefs)
+                    await $_getPrefetchedData<Category, $CategoriesTable, Item>(
+                      currentTable: table,
+                      referencedTable: $$CategoriesTableReferences
+                          ._itemsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$CategoriesTableReferences(db, table, p0).itemsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.categoryId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CategoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CategoriesTable,
+      Category,
+      $$CategoriesTableFilterComposer,
+      $$CategoriesTableOrderingComposer,
+      $$CategoriesTableAnnotationComposer,
+      $$CategoriesTableCreateCompanionBuilder,
+      $$CategoriesTableUpdateCompanionBuilder,
+      (Category, $$CategoriesTableReferences),
+      Category,
+      PrefetchHooks Function({bool librariesRefs, bool itemsRefs})
+    >;
 typedef $$LibrariesTableCreateCompanionBuilder =
     LibrariesCompanion Function({
       Value<int> id,
       required String name,
       Value<bool> isDemo,
+      Value<int?> defaultCategoryId,
+      Value<bool> singleCategory,
       Value<DateTime> createdAt,
     });
 typedef $$LibrariesTableUpdateCompanionBuilder =
@@ -2867,6 +3500,8 @@ typedef $$LibrariesTableUpdateCompanionBuilder =
       Value<int> id,
       Value<String> name,
       Value<bool> isDemo,
+      Value<int?> defaultCategoryId,
+      Value<bool> singleCategory,
       Value<DateTime> createdAt,
     });
 
@@ -2874,21 +3509,22 @@ final class $$LibrariesTableReferences
     extends BaseReferences<_$AppDatabase, $LibrariesTable, Library> {
   $$LibrariesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static MultiTypedResultKey<$CategoriesTable, List<Category>>
-  _categoriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.categories,
-    aliasName: $_aliasNameGenerator(db.libraries.id, db.categories.libraryId),
-  );
+  static $CategoriesTable _defaultCategoryIdTable(_$AppDatabase db) =>
+      db.categories.createAlias(
+        $_aliasNameGenerator(db.libraries.defaultCategoryId, db.categories.id),
+      );
 
-  $$CategoriesTableProcessedTableManager get categoriesRefs {
+  $$CategoriesTableProcessedTableManager? get defaultCategoryId {
+    final $_column = $_itemColumn<int>('default_category_id');
+    if ($_column == null) return null;
     final manager = $$CategoriesTableTableManager(
       $_db,
       $_db.categories,
-    ).filter((f) => f.libraryId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_categoriesRefsTable($_db));
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_defaultCategoryIdTable($_db));
+    if (item == null) return manager;
     return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
+      manager.$state.copyWith(prefetchedData: [item]),
     );
   }
 
@@ -2936,19 +3572,22 @@ class $$LibrariesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get singleCategory => $composableBuilder(
+    column: $table.singleCategory,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  Expression<bool> categoriesRefs(
-    Expression<bool> Function($$CategoriesTableFilterComposer f) f,
-  ) {
+  $$CategoriesTableFilterComposer get defaultCategoryId {
     final $$CategoriesTableFilterComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.id,
+      getCurrentColumn: (t) => t.defaultCategoryId,
       referencedTable: $db.categories,
-      getReferencedColumn: (t) => t.libraryId,
+      getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
@@ -2963,7 +3602,7 @@ class $$LibrariesTableFilterComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
-    return f(composer);
+    return composer;
   }
 
   Expression<bool> itemsRefs(
@@ -3016,10 +3655,38 @@ class $$LibrariesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get singleCategory => $composableBuilder(
+    column: $table.singleCategory,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$CategoriesTableOrderingComposer get defaultCategoryId {
+    final $$CategoriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.defaultCategoryId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$LibrariesTableAnnotationComposer
@@ -3040,17 +3707,20 @@ class $$LibrariesTableAnnotationComposer
   GeneratedColumn<bool> get isDemo =>
       $composableBuilder(column: $table.isDemo, builder: (column) => column);
 
+  GeneratedColumn<bool> get singleCategory => $composableBuilder(
+    column: $table.singleCategory,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  Expression<T> categoriesRefs<T extends Object>(
-    Expression<T> Function($$CategoriesTableAnnotationComposer a) f,
-  ) {
+  $$CategoriesTableAnnotationComposer get defaultCategoryId {
     final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.id,
+      getCurrentColumn: (t) => t.defaultCategoryId,
       referencedTable: $db.categories,
-      getReferencedColumn: (t) => t.libraryId,
+      getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
@@ -3065,7 +3735,7 @@ class $$LibrariesTableAnnotationComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
-    return f(composer);
+    return composer;
   }
 
   Expression<T> itemsRefs<T extends Object>(
@@ -3107,7 +3777,7 @@ class $$LibrariesTableTableManager
           $$LibrariesTableUpdateCompanionBuilder,
           (Library, $$LibrariesTableReferences),
           Library,
-          PrefetchHooks Function({bool categoriesRefs, bool itemsRefs})
+          PrefetchHooks Function({bool defaultCategoryId, bool itemsRefs})
         > {
   $$LibrariesTableTableManager(_$AppDatabase db, $LibrariesTable table)
     : super(
@@ -3125,11 +3795,15 @@ class $$LibrariesTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<bool> isDemo = const Value.absent(),
+                Value<int?> defaultCategoryId = const Value.absent(),
+                Value<bool> singleCategory = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => LibrariesCompanion(
                 id: id,
                 name: name,
                 isDemo: isDemo,
+                defaultCategoryId: defaultCategoryId,
+                singleCategory: singleCategory,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -3137,11 +3811,15 @@ class $$LibrariesTableTableManager
                 Value<int> id = const Value.absent(),
                 required String name,
                 Value<bool> isDemo = const Value.absent(),
+                Value<int?> defaultCategoryId = const Value.absent(),
+                Value<bool> singleCategory = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => LibrariesCompanion.insert(
                 id: id,
                 name: name,
                 isDemo: isDemo,
+                defaultCategoryId: defaultCategoryId,
+                singleCategory: singleCategory,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
@@ -3152,50 +3830,70 @@ class $$LibrariesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({categoriesRefs = false, itemsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (categoriesRefs) db.categories,
-                if (itemsRefs) db.items,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (categoriesRefs)
-                    await $_getPrefetchedData<
-                      Library,
-                      $LibrariesTable,
-                      Category
-                    >(
-                      currentTable: table,
-                      referencedTable: $$LibrariesTableReferences
-                          ._categoriesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$LibrariesTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).categoriesRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.libraryId == item.id),
-                      typedResults: items,
-                    ),
-                  if (itemsRefs)
-                    await $_getPrefetchedData<Library, $LibrariesTable, Item>(
-                      currentTable: table,
-                      referencedTable: $$LibrariesTableReferences
-                          ._itemsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$LibrariesTableReferences(db, table, p0).itemsRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.libraryId == item.id),
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({defaultCategoryId = false, itemsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [if (itemsRefs) db.items],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (defaultCategoryId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.defaultCategoryId,
+                                    referencedTable: $$LibrariesTableReferences
+                                        ._defaultCategoryIdTable(db),
+                                    referencedColumn: $$LibrariesTableReferences
+                                        ._defaultCategoryIdTable(db)
+                                        .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (itemsRefs)
+                        await $_getPrefetchedData<
+                          Library,
+                          $LibrariesTable,
+                          Item
+                        >(
+                          currentTable: table,
+                          referencedTable: $$LibrariesTableReferences
+                              ._itemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$LibrariesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).itemsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.libraryId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -3212,401 +3910,7 @@ typedef $$LibrariesTableProcessedTableManager =
       $$LibrariesTableUpdateCompanionBuilder,
       (Library, $$LibrariesTableReferences),
       Library,
-      PrefetchHooks Function({bool categoriesRefs, bool itemsRefs})
-    >;
-typedef $$CategoriesTableCreateCompanionBuilder =
-    CategoriesCompanion Function({
-      Value<int> id,
-      required int libraryId,
-      required String name,
-      Value<int> sortOrder,
-      Value<DateTime> createdAt,
-    });
-typedef $$CategoriesTableUpdateCompanionBuilder =
-    CategoriesCompanion Function({
-      Value<int> id,
-      Value<int> libraryId,
-      Value<String> name,
-      Value<int> sortOrder,
-      Value<DateTime> createdAt,
-    });
-
-final class $$CategoriesTableReferences
-    extends BaseReferences<_$AppDatabase, $CategoriesTable, Category> {
-  $$CategoriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static $LibrariesTable _libraryIdTable(_$AppDatabase db) =>
-      db.libraries.createAlias(
-        $_aliasNameGenerator(db.categories.libraryId, db.libraries.id),
-      );
-
-  $$LibrariesTableProcessedTableManager get libraryId {
-    final $_column = $_itemColumn<int>('library_id')!;
-
-    final manager = $$LibrariesTableTableManager(
-      $_db,
-      $_db.libraries,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_libraryIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
-  static MultiTypedResultKey<$ItemsTable, List<Item>> _itemsRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.items,
-    aliasName: $_aliasNameGenerator(db.categories.id, db.items.categoryId),
-  );
-
-  $$ItemsTableProcessedTableManager get itemsRefs {
-    final manager = $$ItemsTableTableManager(
-      $_db,
-      $_db.items,
-    ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_itemsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-}
-
-class $$CategoriesTableFilterComposer
-    extends Composer<_$AppDatabase, $CategoriesTable> {
-  $$CategoriesTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get sortOrder => $composableBuilder(
-    column: $table.sortOrder,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  $$LibrariesTableFilterComposer get libraryId {
-    final $$LibrariesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.libraryId,
-      referencedTable: $db.libraries,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$LibrariesTableFilterComposer(
-            $db: $db,
-            $table: $db.libraries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  Expression<bool> itemsRefs(
-    Expression<bool> Function($$ItemsTableFilterComposer f) f,
-  ) {
-    final $$ItemsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.items,
-      getReferencedColumn: (t) => t.categoryId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ItemsTableFilterComposer(
-            $db: $db,
-            $table: $db.items,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$CategoriesTableOrderingComposer
-    extends Composer<_$AppDatabase, $CategoriesTable> {
-  $$CategoriesTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get sortOrder => $composableBuilder(
-    column: $table.sortOrder,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  $$LibrariesTableOrderingComposer get libraryId {
-    final $$LibrariesTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.libraryId,
-      referencedTable: $db.libraries,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$LibrariesTableOrderingComposer(
-            $db: $db,
-            $table: $db.libraries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$CategoriesTableAnnotationComposer
-    extends Composer<_$AppDatabase, $CategoriesTable> {
-  $$CategoriesTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<int> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get name =>
-      $composableBuilder(column: $table.name, builder: (column) => column);
-
-  GeneratedColumn<int> get sortOrder =>
-      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get createdAt =>
-      $composableBuilder(column: $table.createdAt, builder: (column) => column);
-
-  $$LibrariesTableAnnotationComposer get libraryId {
-    final $$LibrariesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.libraryId,
-      referencedTable: $db.libraries,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$LibrariesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.libraries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  Expression<T> itemsRefs<T extends Object>(
-    Expression<T> Function($$ItemsTableAnnotationComposer a) f,
-  ) {
-    final $$ItemsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.items,
-      getReferencedColumn: (t) => t.categoryId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ItemsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.items,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$CategoriesTableTableManager
-    extends
-        RootTableManager<
-          _$AppDatabase,
-          $CategoriesTable,
-          Category,
-          $$CategoriesTableFilterComposer,
-          $$CategoriesTableOrderingComposer,
-          $$CategoriesTableAnnotationComposer,
-          $$CategoriesTableCreateCompanionBuilder,
-          $$CategoriesTableUpdateCompanionBuilder,
-          (Category, $$CategoriesTableReferences),
-          Category,
-          PrefetchHooks Function({bool libraryId, bool itemsRefs})
-        > {
-  $$CategoriesTableTableManager(_$AppDatabase db, $CategoriesTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$CategoriesTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$CategoriesTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$CategoriesTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                Value<int> libraryId = const Value.absent(),
-                Value<String> name = const Value.absent(),
-                Value<int> sortOrder = const Value.absent(),
-                Value<DateTime> createdAt = const Value.absent(),
-              }) => CategoriesCompanion(
-                id: id,
-                libraryId: libraryId,
-                name: name,
-                sortOrder: sortOrder,
-                createdAt: createdAt,
-              ),
-          createCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                required int libraryId,
-                required String name,
-                Value<int> sortOrder = const Value.absent(),
-                Value<DateTime> createdAt = const Value.absent(),
-              }) => CategoriesCompanion.insert(
-                id: id,
-                libraryId: libraryId,
-                name: name,
-                sortOrder: sortOrder,
-                createdAt: createdAt,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable(table),
-                  $$CategoriesTableReferences(db, table, e),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback: ({libraryId = false, itemsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (itemsRefs) db.items],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (libraryId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.libraryId,
-                                referencedTable: $$CategoriesTableReferences
-                                    ._libraryIdTable(db),
-                                referencedColumn: $$CategoriesTableReferences
-                                    ._libraryIdTable(db)
-                                    .id,
-                              )
-                              as T;
-                    }
-
-                    return state;
-                  },
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (itemsRefs)
-                    await $_getPrefetchedData<Category, $CategoriesTable, Item>(
-                      currentTable: table,
-                      referencedTable: $$CategoriesTableReferences
-                          ._itemsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$CategoriesTableReferences(db, table, p0).itemsRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.categoryId == item.id),
-                      typedResults: items,
-                    ),
-                ];
-              },
-            );
-          },
-        ),
-      );
-}
-
-typedef $$CategoriesTableProcessedTableManager =
-    ProcessedTableManager<
-      _$AppDatabase,
-      $CategoriesTable,
-      Category,
-      $$CategoriesTableFilterComposer,
-      $$CategoriesTableOrderingComposer,
-      $$CategoriesTableAnnotationComposer,
-      $$CategoriesTableCreateCompanionBuilder,
-      $$CategoriesTableUpdateCompanionBuilder,
-      (Category, $$CategoriesTableReferences),
-      Category,
-      PrefetchHooks Function({bool libraryId, bool itemsRefs})
+      PrefetchHooks Function({bool defaultCategoryId, bool itemsRefs})
     >;
 typedef $$ItemsTableCreateCompanionBuilder =
     ItemsCompanion Function({
@@ -3622,6 +3926,7 @@ typedef $$ItemsTableCreateCompanionBuilder =
       Value<DateTime?> discardDate,
       Value<bool> stillInUse,
       Value<String?> notes,
+      Value<Map<String, String>?> extra,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -3639,6 +3944,7 @@ typedef $$ItemsTableUpdateCompanionBuilder =
       Value<DateTime?> discardDate,
       Value<bool> stillInUse,
       Value<String?> notes,
+      Value<Map<String, String>?> extra,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -3756,6 +4062,16 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
   ColumnFilters<String> get notes => $composableBuilder(
     column: $table.notes,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    Map<String, String>?,
+    Map<String, String>,
+    String
+  >
+  get extra => $composableBuilder(
+    column: $table.extra,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
@@ -3899,6 +4215,11 @@ class $$ItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get extra => $composableBuilder(
+    column: $table.extra,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -4004,6 +4325,9 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Map<String, String>?, String> get extra =>
+      $composableBuilder(column: $table.extra, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -4127,6 +4451,7 @@ class $$ItemsTableTableManager
                 Value<DateTime?> discardDate = const Value.absent(),
                 Value<bool> stillInUse = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<Map<String, String>?> extra = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => ItemsCompanion(
@@ -4142,6 +4467,7 @@ class $$ItemsTableTableManager
                 discardDate: discardDate,
                 stillInUse: stillInUse,
                 notes: notes,
+                extra: extra,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -4159,6 +4485,7 @@ class $$ItemsTableTableManager
                 Value<DateTime?> discardDate = const Value.absent(),
                 Value<bool> stillInUse = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<Map<String, String>?> extra = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => ItemsCompanion.insert(
@@ -4174,6 +4501,7 @@ class $$ItemsTableTableManager
                 discardDate: discardDate,
                 stillInUse: stillInUse,
                 notes: notes,
+                extra: extra,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -5080,10 +5408,10 @@ typedef $$LlmConfigsTableProcessedTableManager =
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
-  $$LibrariesTableTableManager get libraries =>
-      $$LibrariesTableTableManager(_db, _db.libraries);
   $$CategoriesTableTableManager get categories =>
       $$CategoriesTableTableManager(_db, _db.categories);
+  $$LibrariesTableTableManager get libraries =>
+      $$LibrariesTableTableManager(_db, _db.libraries);
   $$ItemsTableTableManager get items =>
       $$ItemsTableTableManager(_db, _db.items);
   $$ItemImagesTableTableManager get itemImages =>

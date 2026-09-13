@@ -77,6 +77,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 更新库设置（默认分类 / 单一分类模式）
+  Future<void> updateLibrarySettings(
+    int id, {
+    required int? defaultCategoryId,
+    required bool singleCategory,
+  }) async {
+    await repository.updateLibrarySettings(
+      id,
+      defaultCategoryId: defaultCategoryId,
+      singleCategory: singleCategory,
+    );
+    await _refreshLibraries();
+    current = _byId(current?.id);
+    notifyListeners();
+  }
+
   /// 删除库及其全部物品与图片；随后切到剩余的库（若无则补一个空库）
   Future<void> deleteLibrary(int id) async {
     await repository.deleteLibrary(id);

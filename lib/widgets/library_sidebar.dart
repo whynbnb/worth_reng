@@ -4,7 +4,7 @@ import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../state/app_state.dart';
 import '../pages/settings_page.dart';
-import 'category_manager.dart';
+import 'library_settings_dialog.dart';
 
 /// 库侧栏：桌面端常驻左侧面板 / 移动端抽屉（Drawer）共用。
 /// 专门用于库的切换与管理，主内容区不重复展示。
@@ -25,6 +25,16 @@ class LibrarySidebar extends StatelessWidget {
     this.onLibrarySelected,
     this.header,
   });
+
+  /// 打开某个库的设置对话框
+  void _openLibrarySettings(BuildContext context, Library library) {
+    LibrarySettingsDialog.show(
+      context,
+      appState: appState,
+      repository: repository,
+      libraryId: library.id,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +89,7 @@ class LibrarySidebar extends StatelessWidget {
                         }
                       },
                       onDelete: () => _confirmDeleteLibrary(context, l),
+                      onManage: () => _openLibrarySettings(context, l),
                     ),
                 ],
               ),
@@ -109,21 +120,14 @@ class LibrarySidebar extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
-                    onPressed: () => _showManageDialog(context),
-                    icon: const Icon(Icons.folder_copy_outlined, size: 18),
-                    label: const Text('管理库…'),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
                     onPressed: () {
-                      CategoryManagerDialog.show(
-                        context,
-                        repository: repository,
-                        libraryId: appState.current!.id,
-                      );
+                      final currentLib = appState.current;
+                      if (currentLib != null) {
+                        _openLibrarySettings(context, currentLib);
+                      }
                     },
-                    icon: const Icon(Icons.category_outlined, size: 18),
-                    label: const Text('管理分类…'),
+                    icon: const Icon(Icons.folder_copy_outlined, size: 18),
+                    label: const Text('库设置…'),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
@@ -171,70 +175,6 @@ class LibrarySidebar extends StatelessWidget {
               onPressed: () => Navigator.pop(context, controller.text),
               child: const Text('创建')),
         ],
-      ),
-    );
-  }
-
-  Future<void> _showManageDialog(BuildContext context) async {
-    await showDialog<void>(
-      context: context,
-      builder: (context) => ListenableBuilder(
-        listenable: appState,
-        builder: (context, _) => AlertDialog(
-          title: const Text('管理库'),
-          contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
-          content: SizedBox(
-            width: 320,
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final l in appState.libraries)
-                  ListTile(
-                    leading: Icon(
-                      l.isDemo
-                          ? Icons.auto_stories_outlined
-                          : Icons.folder_outlined,
-                    ),
-                    title: Text(l.name),
-                    subtitle: FutureBuilder<int>(
-                      future: repository.countItems(l.id),
-                      initialData: 0,
-                      builder: (context, snap) =>
-                          Text('${snap.data ?? 0} 件物品'),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: '重命名',
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                          onPressed: () async {
-                            final name =
-                                await _promptText(context, '重命名库', l.name);
-                            if (name != null) {
-                              await appState.renameLibrary(l.id, name);
-                            }
-                          },
-                        ),
-                        IconButton(
-                          tooltip: '删除',
-                          icon: Icon(Icons.delete_outline,
-                              size: 20,
-                              color: Theme.of(context).colorScheme.error),
-                          onPressed: () => _confirmDeleteLibrary(context, l),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('关闭')),
-          ],
-        ),
       ),
     );
   }
@@ -297,6 +237,7 @@ class _LibraryTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onRename;
   final VoidCallback onDelete;
+  final VoidCallback onManage;
 
   const _LibraryTile({
     required this.library,
@@ -305,6 +246,7 @@ class _LibraryTile extends StatelessWidget {
     required this.onTap,
     required this.onRename,
     required this.onDelete,
+    required this.onManage,
   });
 
   @override
@@ -393,10 +335,19 @@ class _LibraryTile extends StatelessWidget {
                   icon: Icon(Icons.more_vert,
                       size: 18, color: scheme.outline),
                   onSelected: (v) {
+                    if (v == 'manage') onManage();
                     if (v == 'rename') onRename();
                     if (v == 'delete') onDelete();
                   },
                   itemBuilder: (context) => const [
+                    PopupMenuItem(
+                        value: 'manage',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.tune, size: 18),
+                          title: Text('管理库…'),
+                        )),
                     PopupMenuItem(
                         value: 'rename',
                         child: ListTile(

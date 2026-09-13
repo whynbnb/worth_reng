@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
@@ -6,6 +8,36 @@ part 'database.g.dart';
 /// 图片可选标签（自由文本）：
 /// 既有的「宣传图 / 到手实拍 / 状态图」等仅作为建议值出现，不再强制分类。
 const List<String> kImageTagSuggestions = ['宣传图', '到手实拍', '状态图'];
+
+/// 分类可绑定的元类型（类似继承：绑定后物品拥有该元类型的专属字段）。
+/// 目前支持 [bookMetaType] 图书（ISBN、出版社、作者等）。
+const String bookMetaType = 'book';
+
+/// 元类型显示名
+const Map<String, String> kMetaTypeNames = {bookMetaType: '图书'};
+
+/// 物品扩展信息（元类型专属字段），以 JSON 文本存储。
+/// 图书绑定分类下的物品会使用 [BookInfo] 约定的键。
+class ExtraMapConverter extends TypeConverter<Map<String, String>, String> {
+  const ExtraMapConverter();
+
+  @override
+  Map<String, String> fromSql(String fromDb) {
+    try {
+      final decoded = jsonDecode(fromDb);
+      if (decoded is Map) {
+        return decoded
+            .map((k, v) => MapEntry(k.toString(), v.toString()));
+      }
+    } catch (_) {
+      // 损坏数据按空处理
+    }
+    return {};
+  }
+
+  @override
+  String toSql(Map<String, String> value) => jsonEncode(value);
+}
 
 /// 物品所属的逻辑库。多个库之间互相隔离，互不影响。
 /// 其中一个库为预置的「演示数据」库；用户新建的库为空。
@@ -16,6 +48,15 @@ class Libraries extends Table {
 
   /// 是否为演示库（仅用于标记展示）
   BoolColumn get isDemo => boolean().withDefault(const Constant(false))();
+
+  /// 新建物品时默认选中的分类；分类被删除时自动置空
+  IntColumn get defaultCategoryId => integer().nullable().references(
+      Categories, #id,
+      onDelete: KeyAction.setNull, onUpdate: KeyAction.cascade)();
+
+  /// 单一分类模式：整个库共用一个分类，录入时不再出现分类选择
+  BoolColumn get singleCategory =>
+      boolean().withDefault(const Constant(false))();
 
   DateTimeColumn get createdAt =>
       dateTime().withDefault(currentDateAndTime)();
@@ -30,6 +71,9 @@ class Categories extends Table {
       onDelete: KeyAction.cascade, onUpdate: KeyAction.cascade)();
 
   TextColumn get name => text()();
+
+  /// 绑定的元类型（如 [bookMetaType]）；null 表示普通分类
+  TextColumn get metaType => text().nullable()();
 
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 
@@ -71,6 +115,9 @@ class Items extends Table {
   BoolColumn get stillInUse => boolean().withDefault(const Constant(true))();
 
   TextColumn get notes => text().nullable()();
+
+  /// 元类型扩展字段（JSON），图书等元类型的专属信息
+  TextColumn get extra => text().nullable().map(const ExtraMapConverter())();
 
   DateTimeColumn get createdAt =>
       dateTime().withDefault(currentDateAndTime)();
@@ -147,7 +194,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase({QueryExecutor? executor}) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
