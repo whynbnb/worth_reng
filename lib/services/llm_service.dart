@@ -80,16 +80,16 @@ class LlmService {
   Map<String, dynamic> _payload(
     LlmConfig config,
     String prompt,
-    Uint8List? imageBytes, {
+    List<Uint8List> images, {
     int maxTokens = 1024,
   }) {
     final content = <Map<String, dynamic>>[
       {'type': 'text', 'text': prompt},
-      if (imageBytes != null)
+      for (final bytes in images)
         {
           'type': 'image_url',
           'image_url': {
-            'url': 'data:image/jpeg;base64,${base64Encode(imageBytes)}',
+            'url': 'data:image/jpeg;base64,${base64Encode(bytes)}',
           },
         },
     ];
@@ -149,14 +149,15 @@ class LlmService {
   /// 成功时返回模型回复文本；失败时抛 [LlmException]。
   Future<String> testConfig(LlmConfig config, Uint8List testImage) async {
     const prompt = '这张测试图片上印着什么英文单词和数字？请只回答图中的内容。';
-    final data = await _post(config, _payload(config, prompt, testImage));
+    final data = await _post(config, _payload(config, prompt, [testImage]));
     return _extractText(data);
   }
 
   // ---------- 物品识别 ----------
 
   static const _scanPrompt = '''
-你是物品信息识别助手。用户会给你一张实体物品的图片（如图书、电子产品、手办等）。
+你是物品信息识别助手。用户会给你一张或多张同一实体物品的图片（如图书、电子产品、手办等）；
+信息可能分布在不同的图中（如图书的封面、版权页、封底条码），请综合所有图片汇总提取。
 请从图片中提取有价值的结构化信息，严格按以下 JSON 格式输出（不要输出其他任何文字）：
 {
   "name": "物品名称",
@@ -164,11 +165,12 @@ class LlmService {
   "category": "分类关键词（如：图书、电子产品、手办模型、服饰鞋包、厨房用品）",
   "original_price": 图中原价/定价/建议零售价的数字（如书封底的定价；没有则为 null）,
   "price": 图中当前售价/标价的数字（没有则为 null）,
-  "summary": "一句话描述图片内容",
+  "summary": "一句话描述物品内容",
   "details": { "作者": "...", "出版社": "..." }
 }
 规则：
 - details 的键不限于示例，提取图片上能看到的有价值字段（如图书的作者/出版社/ISBN、电子产品的型号等）
+- 同一字段出现在多张图中时，取信息最完整（更长）的一个
 - 价格只提取图中明确可见的数字（如 ¥49、定价：59.00 元），不要估算或换算
 - 只填写图中确实可见或可推断的信息，没有的字段用空字符串、null 或空对象
 - 始终输出合法 JSON''';
@@ -183,9 +185,10 @@ class LlmService {
     return null;
   }
 
-  /// 识别图片中的物品信息
-  Future<ScanResult> scanImage(LlmConfig config, Uint8List imageBytes) async {
-    final data = await _post(config, _payload(config, _scanPrompt, imageBytes));
+  /// 识别物品图片（支持多张：同一物品的不同角度/部位，信息汇总）
+  Future<ScanResult> scanImages(
+      LlmConfig config, List<Uint8List> images) async {
+    final data = await _post(config, _payload(config, _scanPrompt, images));
     final text = _extractText(data);
     return parseScanResult(text);
   }

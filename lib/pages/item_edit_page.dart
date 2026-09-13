@@ -106,27 +106,56 @@ class _ItemEditPageState extends State<ItemEditPage> {
 
   // ---------- AI 快速录入 ----------
 
-  /// 拍照 / 选图 → 照片先加入图片列表（拍摄的照片可存为图片之一），
-  /// 再交给视觉 LLM 识别，回填表单（名称/品牌/分类/备注）。
+  /// 拍照 / 选图可连续添加多张（同一物品的不同角度/部位，
+  /// 如图书的封面、版权页、封底），打包成一批交给视觉 LLM 一次性识别。
+  /// 照片会先加入图片列表（拍摄的照片可存为图片之一）。
   Future<void> _quickScan({required bool fromCamera}) async {
-    final picked = fromCamera
-        ? await ImageService().capture()
-        : await ImageService().pick();
-    if (picked == null) {
-      if (fromCamera) _toast('当前平台不支持拍照，可改用「选图识别」');
-      return;
+    final queue = <PendingImage>[];
+    while (true) {
+      if (fromCamera) {
+        final p = await ImageService().capture();
+        if (p != null) {
+          _stageImage(queue, p);
+        } else if (queue.isEmpty) {
+          _toast('当前平台不支持拍照，可改用「选图识别」');
+        }
+      } else {
+        final picked = await ImageService().pickMultiple();
+        for (final p in picked) {
+          _stageImage(queue, p);
+        }
+      }
+      if (queue.isEmpty || !mounted) return;
+      final action = await showDialog<String>(
+        context: context,
+        builder: (_) => _ScanStagingDialog(
+          images: queue,
+          fromCamera: fromCamera,
+        ),
+      );
+      if (action == 'add') continue; // 继续拍摄 / 继续选图
+      if (action == 'scan') break; // 开始识别
+      return; // 取消（照片保留在图片列表中）
     }
+    await _runScan(List.of(queue));
+  }
+
+  void _stageImage(List<PendingImage> queue, PickedImage p) {
     final image = PendingImage(
-      bytes: picked.full,
-      thumb: picked.thumb,
-      fileName: picked.fileName,
+      bytes: p.full,
+      thumb: p.thumb,
+      fileName: p.fileName,
       takenAt: DateTime.now(),
     );
     setState(() => _images.add(image));
+    queue.add(image);
+  }
+
+  Future<void> _runScan(List<PendingImage> batch) async {
     final config = await widget.repository.getActiveLlmConfig();
     if (!mounted) return;
     if (config == null) {
-      _toast('照片已添加；尚未配置视觉模型，可到「设置…」添加后重试');
+      _toast('已添加 ${batch.length} 张照片；尚未配置视觉模型，可到「设置…」添加后重试');
       return;
     }
     final result = await showDialog<ScanResult>(
@@ -135,7 +164,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
       builder: (context) => _ScanDialog(
         llm: _llm,
         config: config,
-        image: image,
+        images: batch,
       ),
     );
     if (result == null || result.isEmpty || !mounted) return;
@@ -159,7 +188,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
                   Text('AI 快速录入',
                       style: Theme.of(context).textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.bold)),
-                  Text('拍照或选一张图，自动填写名称、品牌、分类等',
+                  Text('拍照/选图可连续多张打包识别，自动填写名称、品牌等',
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: scheme.outline)),
                 ],
@@ -1080,18 +1109,85 @@ class ImageSection extends StatelessWidget {
   }
 }
 
-/// AI 识别对话框：调用视觉 LLM 扫描图片，展示结构化结果。
+/// 识别批次预览：展示已打包的图片，
+/// 返回 'add'（继续添加）、'scan'（开始识别）或 null（取消）。
+class _ScanStagingDialog extends StatelessWidget {
+  final List<PendingImage> images;
+  final bool fromCamera;
+
+  const _ScanStagingDialog({
+    required this.images,
+    required this.fromCamera,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text('已打包 ${images.length} 张图片'),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in images)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.memory(e.thumb,
+                        width: 56, height: 56, fit: BoxFit.cover),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text('这些图片将作为一批同时识别；图书信息分布在不同页面时，可继续添加',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: scheme.outline)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, null),
+          child: const Text('取消'),
+        ),
+        TextButton.icon(
+          onPressed: () => Navigator.pop(context, 'add'),
+          icon: Icon(
+              fromCamera
+                  ? Icons.photo_camera_outlined
+                  : Icons.add_photo_alternate_outlined,
+              size: 18),
+          label: Text(fromCamera ? '继续拍摄' : '继续添加'),
+        ),
+        FilledButton.icon(
+          onPressed: () => Navigator.pop(context, 'scan'),
+          icon: const Icon(Icons.auto_awesome, size: 18),
+          label: const Text('开始识别'),
+        ),
+      ],
+    );
+  }
+}
+
+/// AI 识别对话框：调用视觉 LLM 扫描一批图片，展示结构化结果。
 /// 点「填入表单」返回 [ScanResult]；点「取消」返回 null；
 /// 失败或对结果不满意时均可点「重试」。
 class _ScanDialog extends StatefulWidget {
   final LlmService llm;
   final LlmConfig config;
-  final PendingImage image;
+  final List<PendingImage> images;
 
   const _ScanDialog({
     required this.llm,
     required this.config,
-    required this.image,
+    required this.images,
   });
 
   @override
@@ -1116,7 +1212,10 @@ class _ScanDialogState extends State<_ScanDialog> {
       _result = null;
     });
     try {
-      final r = await widget.llm.scanImage(widget.config, widget.image.bytes);
+      final r = await widget.llm.scanImages(
+        widget.config,
+        widget.images.map((e) => e.bytes).toList(growable: false),
+      );
       if (!mounted) return;
       setState(() {
         _result = r;
@@ -1135,14 +1234,16 @@ class _ScanDialogState extends State<_ScanDialog> {
   Widget build(BuildContext context) {
     Widget body;
     if (_loading) {
-      body = const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
+      body = Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('正在调用视觉模型识别图片…'),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(widget.images.length > 1
+                ? '正在综合 ${widget.images.length} 张图片识别…'
+                : '正在调用视觉模型识别图片…'),
           ],
         ),
       );
@@ -1156,11 +1257,13 @@ class _ScanDialogState extends State<_ScanDialog> {
     final canApply = !_loading && result != null && !result.isEmpty;
 
     return AlertDialog(
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.auto_awesome, size: 20),
-          SizedBox(width: 8),
-          Text('AI 识别'),
+          const Icon(Icons.auto_awesome, size: 20),
+          const SizedBox(width: 8),
+          Text(widget.images.length > 1
+              ? 'AI 识别（${widget.images.length} 张）'
+              : 'AI 识别'),
         ],
       ),
       content: SizedBox(
