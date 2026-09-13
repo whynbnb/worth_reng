@@ -9,8 +9,7 @@ void main() {
     test('补全 /v1/chat/completions', () {
       expect(
         LlmService.chatUrl('https://api.openai.com'),
-        'https://api.openai.com/v1/chat/completions',
-      );
+        'https://api.openai.com/v1/chat/completions',      );
     });
 
     test('已有 /v1 只补 chat/completions', () {
@@ -25,6 +24,33 @@ void main() {
         LlmService.chatUrl('https://api.openai.com/v1/chat/completions'),
         'https://api.openai.com/v1/chat/completions',
       );
+    });
+  });
+
+  group('识别提示词按元类型生成', () {
+    test('图书元类型只提图书字段', () {
+      final p = LlmService.buildScanPrompt(metaType: bookMetaType);
+      expect(p, contains('ISBN'));
+      expect(p, contains('出版社'));
+      expect(p, isNot(contains('厂商')));
+      expect(p, isNot(contains('手办')));
+    });
+
+    test('手办元类型只提手办字段', () {
+      final p = LlmService.buildScanPrompt(metaType: figureMetaType);
+      expect(p, contains('IP'));
+      expect(p, contains('厂商'));
+      expect(p, contains('景品'));
+      expect(p, isNot(contains('ISBN')));
+      expect(p, isNot(contains('出版社')));
+    });
+
+    test('未绑定元类型使用通用词表', () {
+      final p = LlmService.buildScanPrompt();
+      expect(p, contains('作者'));
+      expect(p, contains('ISBN'));
+      expect(p, contains('型号'));
+      expect(p, isNot(contains('重点提取')));
     });
   });
 

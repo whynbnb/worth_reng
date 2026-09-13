@@ -175,9 +175,13 @@ class ItemRepository {
     }
   }
 
-  /// 按名称推断元类型绑定（「图书」自动绑定图书元类型）
-  static String? metaTypeForName(String name) =>
-      name.trim() == '图书' ? bookMetaType : null;
+  /// 按名称推断元类型绑定（「图书」→ 图书，「手办模型/手办」→ 手办）
+  static String? metaTypeForName(String name) {
+    final n = name.trim();
+    if (n == '图书') return bookMetaType;
+    if (n == '手办模型' || n == '手办') return figureMetaType;
+    return null;
+  }
 
   Future<int> countCategories(int libraryId) {
     final query = db.selectOnly(db.categories)

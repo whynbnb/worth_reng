@@ -10,11 +10,16 @@ part 'database.g.dart';
 const List<String> kImageTagSuggestions = ['宣传图', '到手实拍', '状态图'];
 
 /// 分类可绑定的元类型（类似继承：绑定后物品拥有该元类型的专属字段）。
-/// 目前支持 [bookMetaType] 图书（ISBN、出版社、作者等）。
+/// [bookMetaType] 图书（ISBN、出版社、作者等）、
+/// [figureMetaType] 手办（IP、类型、厂商等）。
 const String bookMetaType = 'book';
+const String figureMetaType = 'figure';
 
 /// 元类型显示名
-const Map<String, String> kMetaTypeNames = {bookMetaType: '图书'};
+const Map<String, String> kMetaTypeNames = {
+  bookMetaType: '图书',
+  figureMetaType: '手办',
+};
 
 /// 物品扩展信息（元类型专属字段），以 JSON 文本存储。
 /// 图书绑定分类下的物品会使用 [BookInfo] 约定的键。

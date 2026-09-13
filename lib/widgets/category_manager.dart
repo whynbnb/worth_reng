@@ -228,6 +228,13 @@ class _CategoryManagerDialogState extends State<CategoryManagerDialog> {
                   title: const Text('图书'),
                   subtitle: const Text('拥有 ISBN、出版社、作者等专属信息'),
                 ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: figureMetaType,
+                  secondary: const Icon(Icons.toys_outlined),
+                  title: const Text('手办'),
+                  subtitle: const Text('拥有 IP、类型、厂商等专属信息'),
+                ),
               ],
             ),
           ),

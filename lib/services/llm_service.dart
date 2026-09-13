@@ -155,25 +155,46 @@ class LlmService {
 
   // ---------- 物品识别 ----------
 
-  static const _scanPrompt = '''
-你是物品信息识别助手。用户会给你一张或多张同一实体物品的图片（如图书、电子产品、手办等）；
-信息可能分布在不同的图中（如图书的封面、版权页、封底条码），请综合所有图片汇总提取。
+  /// 按元类型动态生成识别提示词，避免无关字段干扰模型输出。
+  /// [metaType] 为绑定的元类型（图书/手办等）；null 时使用通用词表。
+  static String buildScanPrompt({String? metaType}) {
+    final buffer = StringBuffer('''
+你是物品信息识别助手。用户会给你一张或多张同一实体物品的图片；
+信息可能分布在不同的图中，请综合所有图片汇总提取。
 请从图片中提取有价值的结构化信息，严格按以下 JSON 格式输出（不要输出其他任何文字）：
 {
   "name": "物品名称",
   "brand": "品牌（没有则为空字符串）",
-  "category": "分类关键词（如：图书、电子产品、手办模型、服饰鞋包、厨房用品）",
-  "original_price": 图中原价/定价/建议零售价的数字（如书封底的定价；没有则为 null）,
+  "category": "分类关键词",
+  "original_price": 图中原价/定价/建议零售价的数字（没有则为 null）,
   "price": 图中当前售价/标价的数字（没有则为 null）,
   "summary": "一句话描述物品内容",
-  "details": { "作者": "...", "出版社": "..." }
-}
+  "details": ''');
+
+    switch (metaType) {
+      case bookMetaType:
+        buffer.writeln('''{ "作者": "...", "出版社": "...", "ISBN": "..." }
 规则：
-- details 的键不限于示例，提取图片上能看到的有价值字段（如图书的作者/出版社/ISBN、电子产品的型号等）
+- 重点提取图书专属信息：作者、出版社、ISBN、出版年份等
+- ISBN 通常印在封底条形码附近，定价也常印在封底''');
+      case figureMetaType:
+        buffer.writeln('''{ "IP": "...", "角色": "...", "类型": "...", "厂商": "..." }
+规则：
+- 重点提取手办/周边专属信息：所属 IP 或作品、角色、类型（玩偶/徽章/景品/粘土人等）、厂商或出品方
+- 厂商名（如 Good Smile、SEGA、Bandai）常印在包装或底座上''');
+      default:
+        buffer.writeln('''{ }
+规则：
+- details 的键不限于示例，提取图片上能看到的有价值字段（如图书的作者/出版社/ISBN、电子产品的型号等）''');
+    }
+
+    buffer.write('''
 - 同一字段出现在多张图中时，取信息最完整（更长）的一个
 - 价格只提取图中明确可见的数字（如 ¥49、定价：59.00 元），不要估算或换算
 - 只填写图中确实可见或可推断的信息，没有的字段用空字符串、null 或空对象
-- 始终输出合法 JSON''';
+- 始终输出合法 JSON''');
+    return buffer.toString();
+  }
 
   /// 从模型输出中宽松解析数字（容忍 "¥49"、"59.00元" 等写法）
   static double? _num(Object? v) {
@@ -185,10 +206,17 @@ class LlmService {
     return null;
   }
 
-  /// 识别物品图片（支持多张：同一物品的不同角度/部位，信息汇总）
+  /// 识别物品图片（支持多张：同一物品的不同角度/部位，信息汇总）。
+  /// [metaType] 用于按元类型定制提示词。
   Future<ScanResult> scanImages(
-      LlmConfig config, List<Uint8List> images) async {
-    final data = await _post(config, _payload(config, _scanPrompt, images));
+    LlmConfig config,
+    List<Uint8List> images, {
+    String? metaType,
+  }) async {
+    final data = await _post(
+      config,
+      _payload(config, buildScanPrompt(metaType: metaType), images),
+    );
     final text = _extractText(data);
     return parseScanResult(text);
   }

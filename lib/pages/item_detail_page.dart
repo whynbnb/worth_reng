@@ -6,6 +6,7 @@ import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../models/book_info.dart';
 import '../models/categories.dart';
+import '../models/figure_info.dart';
 import '../utils/breakpoints.dart';
 import '../utils/format.dart';
 import '../widgets/image_viewer.dart';
@@ -159,6 +160,7 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
 
   Widget _infoCard() {
     final book = BookInfo.fromMap(_item.extra ?? const {});
+    final figure = FigureInfo.fromMap(_item.extra ?? const {});
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -178,6 +180,10 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
             if (book.publisher.isNotEmpty) _row('出版社', book.publisher),
             if (book.isbn.isNotEmpty) _row('ISBN', book.isbn),
             if (book.pubYear.isNotEmpty) _row('出版年份', book.pubYear),
+            if (figure.ip.isNotEmpty) _row('IP', figure.ip),
+            if (figure.character.isNotEmpty) _row('角色', figure.character),
+            if (figure.type.isNotEmpty) _row('类型', figure.type),
+            if (figure.maker.isNotEmpty) _row('厂商', figure.maker),
             if (_item.notes != null && _item.notes!.trim().isNotEmpty)
               _row('备注', _item.notes!, maxLines: 5),
           ],

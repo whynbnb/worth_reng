@@ -7,6 +7,7 @@ import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../models/book_info.dart';
 import '../models/categories.dart';
+import '../models/figure_info.dart';
 import '../services/image_service.dart';
 import '../services/llm_service.dart';
 import '../utils/breakpoints.dart';
@@ -43,6 +44,10 @@ class _ItemEditPageState extends State<ItemEditPage> {
   final _publisher = TextEditingController();
   final _isbn = TextEditingController();
   final _pubYear = TextEditingController();
+  final _figureIp = TextEditingController();
+  final _figureCharacter = TextEditingController();
+  final _figureType = TextEditingController();
+  final _figureMaker = TextEditingController();
 
   List<Category> _categories = [];
   int? _selectedCategoryId;
@@ -76,6 +81,11 @@ class _ItemEditPageState extends State<ItemEditPage> {
       _publisher.text = book.publisher;
       _isbn.text = book.isbn;
       _pubYear.text = book.pubYear;
+      final figure = FigureInfo.fromMap(item.extra ?? const {});
+      _figureIp.text = figure.ip;
+      _figureCharacter.text = figure.character;
+      _figureType.text = figure.type;
+      _figureMaker.text = figure.maker;
       _imagesLoading = true;
       _loadImages();
     }
@@ -94,6 +104,10 @@ class _ItemEditPageState extends State<ItemEditPage> {
     _publisher.dispose();
     _isbn.dispose();
     _pubYear.dispose();
+    _figureIp.dispose();
+    _figureCharacter.dispose();
+    _figureType.dispose();
+    _figureMaker.dispose();
     _llm.close();
     super.dispose();
   }
@@ -165,6 +179,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
         llm: _llm,
         config: config,
         images: batch,
+        metaType: _metaTypeOfSelected,
       ),
     );
     if (result == null || result.isEmpty || !mounted) return;
@@ -239,6 +254,21 @@ class _ItemEditPageState extends State<ItemEditPage> {
         fill(_isbn, ['ISBN', '书号']);
         fill(_pubYear, ['出版年', '出版时间', '出版日期']);
       }
+      if (_figureActive) {
+        void fill(TextEditingController c, List<String> hints) {
+          for (final e in result.details.entries) {
+            if (hints.any((h) => e.key.contains(h))) {
+              c.text = e.value;
+              return;
+            }
+          }
+        }
+
+        fill(_figureIp, ['IP', '作品', 'IP名']);
+        fill(_figureCharacter, ['角色']);
+        fill(_figureType, ['类型', '种类', '品类']);
+        fill(_figureMaker, ['厂商', '制造商', '出品方', '品牌']);
+      }
       // 分类：匹配本库分类（精确名/包含关系）
       final matched = _matchCategory(result.category);
       if (matched != null) _selectedCategoryId = matched;
@@ -309,18 +339,24 @@ class _ItemEditPageState extends State<ItemEditPage> {
 
   /// 当前选中的分类是否绑定了图书元类型（或物品本身已有图书信息）
   bool get _bookActive {
-    Category? selected;
-    for (final c in _categories) {
-      if (c.id == _selectedCategoryId) {
-        selected = c;
-        break;
-      }
-    }
-    if (selected?.metaType == bookMetaType) return true;
+    if (_metaTypeOfSelected == bookMetaType) return true;
     return widget.item != null && BookInfo.inExtra(widget.item!.extra);
   }
 
-  /// 组装物品扩展字段（图书信息写入，原有其他键保留）
+  /// 当前选中的分类是否绑定了手办元类型（或物品本身已有手办信息）
+  bool get _figureActive {
+    if (_metaTypeOfSelected == figureMetaType) return true;
+    return widget.item != null && FigureInfo.inExtra(widget.item!.extra);
+  }
+
+  String? get _metaTypeOfSelected {
+    for (final c in _categories) {
+      if (c.id == _selectedCategoryId) return c.metaType;
+    }
+    return null;
+  }
+
+  /// 组装物品扩展字段（各元类型信息写入，原有其他键保留）
   Map<String, String> _buildExtra() {
     final base = Map<String, String>.from(widget.item?.extra ?? const {});
     for (final k in [
@@ -328,6 +364,10 @@ class _ItemEditPageState extends State<ItemEditPage> {
       BookInfo.kPublisher,
       BookInfo.kIsbn,
       BookInfo.kPubYear,
+      FigureInfo.kIp,
+      FigureInfo.kCharacter,
+      FigureInfo.kType,
+      FigureInfo.kMaker,
     ]) {
       base.remove(k);
     }
@@ -337,6 +377,14 @@ class _ItemEditPageState extends State<ItemEditPage> {
         publisher: _publisher.text,
         isbn: _isbn.text,
         pubYear: _pubYear.text,
+      ).toMap());
+    }
+    if (_figureActive) {
+      base.addAll(FigureInfo(
+        ip: _figureIp.text,
+        character: _figureCharacter.text,
+        type: _figureType.text,
+        maker: _figureMaker.text,
       ).toMap());
     }
     return base;
@@ -621,6 +669,64 @@ class _ItemEditPageState extends State<ItemEditPage> {
                       controller: _isbn,
                       decoration: const InputDecoration(
                         labelText: 'ISBN',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (_figureActive) ...[
+              const SizedBox(height: 12),
+              Text('手办信息',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _figureIp,
+                      decoration: const InputDecoration(
+                        labelText: 'IP / 作品',
+                        hintText: '如：初音未来',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _figureCharacter,
+                      decoration: const InputDecoration(
+                        labelText: '角色（可选）',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _figureType,
+                      decoration: const InputDecoration(
+                        labelText: '类型',
+                        hintText: '如：玩偶 / 徽章 / 景品',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _figureMaker,
+                      decoration: const InputDecoration(
+                        labelText: '厂商',
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -1184,10 +1290,14 @@ class _ScanDialog extends StatefulWidget {
   final LlmConfig config;
   final List<PendingImage> images;
 
+  /// 当前分类绑定的元类型，用于定制识别提示词
+  final String? metaType;
+
   const _ScanDialog({
     required this.llm,
     required this.config,
     required this.images,
+    this.metaType,
   });
 
   @override
@@ -1215,6 +1325,7 @@ class _ScanDialogState extends State<_ScanDialog> {
       final r = await widget.llm.scanImages(
         widget.config,
         widget.images.map((e) => e.bytes).toList(growable: false),
+        metaType: widget.metaType,
       );
       if (!mounted) return;
       setState(() {

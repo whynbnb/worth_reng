@@ -259,23 +259,26 @@ void main() {
     expect((await repo.getLibrary(lib))?.defaultCategoryId, isNull);
   });
 
-  test('分类元类型绑定：图书自动绑定，可手动设置/解除', () async {
+  test('分类元类型绑定：图书/手办自动绑定，可手动设置/解除', () async {
     final lib = await addLib('元类型库', seedCategories: true);
     final cats = await repo.getCategories(lib);
     final book = cats.singleWhere((c) => c.name == '图书');
     // 名称恰好为「图书」的分类自动绑定图书元类型
     expect(book.metaType, bookMetaType);
+    // 「手办模型」自动绑定手办元类型
+    final figure = cats.singleWhere((c) => c.name == '手办模型');
+    expect(figure.metaType, figureMetaType);
     // 其他分类默认不绑定
     final other = cats.singleWhere((c) => c.name == '电子产品');
     expect(other.metaType, isNull);
 
     // 手动绑定与解除
-    await repo.setCategoryMeta(other.id, bookMetaType);
+    await repo.setCategoryMeta(other.id, figureMetaType);
     expect(
         (await repo.getCategories(lib))
             .singleWhere((c) => c.id == other.id)
             .metaType,
-        bookMetaType);
+        figureMetaType);
     await repo.setCategoryMeta(other.id, null);
     expect(
         (await repo.getCategories(lib))
@@ -312,5 +315,29 @@ void main() {
     final after = (await repo.getItem(id)).item;
     expect(after.extra?['author'], '其他人');
     expect(after.extra?.containsKey('publisher'), isFalse);
+  });
+
+  test('手办物品 extra 扩展字段可写入并读回', () async {
+    final lib = await addLib('手办库', seedCategories: true);
+    final id = await repo.insertItem(
+      ItemsCompanion.insert(
+        libraryId: lib,
+        categoryId: Value(await categoryByName(lib, '手办模型')),
+        name: '测试手办',
+        price: const Value(699),
+        purchaseDate: DateTime(2024, 1, 1),
+        extra: const Value({
+          'ip': '初音未来',
+          'character': '初音未来 雪未来',
+          'type': '景品',
+          'maker': 'SEGA',
+        }),
+      ),
+    );
+    final item = (await repo.getItem(id)).item;
+    expect(item.extra?['ip'], '初音未来');
+    expect(item.extra?['type'], '景品');
+    expect(item.extra?['maker'], 'SEGA');
+    expect(item.extra?['character'], '初音未来 雪未来');
   });
 }
