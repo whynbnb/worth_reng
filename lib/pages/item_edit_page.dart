@@ -5,6 +5,7 @@ import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../models/categories.dart';
 import '../services/image_service.dart';
+import '../utils/breakpoints.dart';
 import '../utils/format.dart';
 
 class ItemEditPage extends StatefulWidget {
@@ -98,39 +99,68 @@ class _ItemEditPageState extends State<ItemEditPage> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            _basics(),
-            const SizedBox(height: 12),
-            _dates(),
-            const SizedBox(height: 12),
-            if (_imagesLoading)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else ...[
-              ImageSection(
-                kind: ImageKind.promo,
-                images: _images,
-                onChanged: () => setState(() {}),
-              ),
-              const SizedBox(height: 12),
-              ImageSection(
-                kind: ImageKind.arrival,
-                images: _images,
-                onChanged: () => setState(() {}),
-              ),
-              const SizedBox(height: 12),
-              ImageSection(
-                kind: ImageKind.status,
-                images: _images,
-                onChanged: () => setState(() {}),
-              ),
-            ],
-            const SizedBox(height: 96),
-          ],
+        child: Center(
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: Breakpoints.formMax),
+            child: ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact =
+                        Breakpoints.isCompact(constraints.maxWidth);
+                    final basics = _basics();
+                    final dates = _dates();
+                    if (compact) {
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          basics,
+                          const SizedBox(height: 12),
+                          dates,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: basics),
+                        const SizedBox(width: 12),
+                        Expanded(child: dates),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                if (_imagesLoading)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else ...[
+                  ImageSection(
+                    kind: ImageKind.promo,
+                    images: _images,
+                    onChanged: () => setState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  ImageSection(
+                    kind: ImageKind.arrival,
+                    images: _images,
+                    onChanged: () => setState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  ImageSection(
+                    kind: ImageKind.status,
+                    images: _images,
+                    onChanged: () => setState(() {}),
+                  ),
+                ],
+                const SizedBox(height: 96),
+              ],
+            ),
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(

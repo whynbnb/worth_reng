@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../models/categories.dart';
+import '../utils/breakpoints.dart';
 import '../utils/format.dart';
 import '../widgets/image_viewer.dart';
 import 'item_edit_page.dart';
@@ -54,17 +55,23 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         stream: _repo.watchImages(_item.id),
         builder: (context, snap) {
           final images = snap.data ?? const <ItemImage>[];
-          return ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              _header(category, scheme),
-              const SizedBox(height: 12),
-              _infoCard(),
-              const SizedBox(height: 12),
-              _actionBar(scheme),
-              const SizedBox(height: 12),
-              ...ImageKind.values.map((k) => _section(k, images, snap)),
-            ],
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                  maxWidth: Breakpoints.contentMax),
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  _header(category, scheme),
+                  const SizedBox(height: 12),
+                  _infoCard(),
+                  const SizedBox(height: 12),
+                  _actionBar(scheme),
+                  const SizedBox(height: 12),
+                  ...ImageKind.values.map((k) => _section(k, images, snap)),
+                ],
+              ),
+            ),
           );
         },
       ),
@@ -251,30 +258,53 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
                 ),
               )
             else
-              SizedBox(
-                height: 108,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: list.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) => _thumbTile(list[i], list),
-                ),
-              ),
+              _gallery(list),
           ],
         ),
       ),
     );
   }
 
-  Widget _thumbTile(ItemImage image, List<ItemImage> list) {
+  /// 窄屏：横向滚动条带；宽屏：自动换行的网格
+  Widget _gallery(List<ItemImage> list) {
+    const tile = 116.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            Breakpoints.isCompact(constraints.maxWidth);
+        if (compact) {
+          return SizedBox(
+            height: tile,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: list.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) =>
+                  _thumbTile(list[i], list, size: tile),
+            ),
+          );
+        }
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final image in list) _thumbTile(image, list, size: tile * 1.4),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _thumbTile(ItemImage image, List<ItemImage> list,
+      {double size = 116}) {
     return GestureDetector(
       onTap: () => _openViewer(list, image),
       onLongPress: () => _openViewer(list, image),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: SizedBox(
-          width: 108,
-          height: 108,
+          width: size,
+          height: size,
           child: Stack(
             fit: StackFit.expand,
             children: [
