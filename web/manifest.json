@@ -3,7 +3,7 @@
     "short_name": "Worth Reng",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
+    "background_color": "#FCF8ED",
     "theme_color": "#00897B",
     "description": "记录买过的实体物品：价格、买入时间、丢弃时间与状态照片。",
     "orientation": "portrait-primary",
