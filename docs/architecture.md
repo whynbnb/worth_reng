@@ -8,7 +8,7 @@ English | [简体中文](architecture.zh-CN.md)
 lib/
 ├── main.dart                    Entry: open database, initialize AppState, splash screen
 ├── data/
-│   ├── database.dart            Drift tables (schema v7), migration, settings helpers
+│   ├── database.dart            Drift tables (schema v1), migration, settings helpers
 │   ├── item_repository.dart     All queries and statistics
 │   └── demo_data.dart           Demo library + generated placeholder images
 ├── models/
@@ -27,7 +27,7 @@ lib/
 
 Layering: UI (pages/widgets) → state (AppState) → data access (ItemRepository) → Drift database. Services encapsulate image processing and LLM calls.
 
-## Database (schema v7)
+## Database (schema v1)
 
 Six tables:
 

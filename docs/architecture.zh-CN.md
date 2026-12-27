@@ -8,7 +8,7 @@
 lib/
 ├── main.dart                    入口：打开数据库、初始化 AppState、启动页
 ├── data/
-│   ├── database.dart            Drift 表定义（schema v7）、迁移、设置读写
+│   ├── database.dart            Drift 表定义（schema v1）、迁移、设置读写
 │   ├── item_repository.dart     全部数据查询与统计
 │   └── demo_data.dart           演示库与程序生成的占位图
 ├── models/
@@ -26,7 +26,7 @@ lib/
 
 分层：UI（pages/widgets）→ 状态（AppState）→ 数据访问（ItemRepository）→ Drift 数据库；服务层封装图片处理与 LLM 调用。
 
-## 数据库（schema v7）
+## 数据库（schema v1）
 
 六张表：
 
