@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="icon.png" width="128" alt="Worth Reng 图标" />
+</p>
+
 # Worth Reng · 什么值得扔
 
 [English](../README.md) | 简体中文
