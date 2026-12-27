@@ -306,18 +306,18 @@ class _SettingsPageState extends State<SettingsPage> {
   // ---------- 视觉测试 ----------
 
   Future<void> _runTest(LlmConfig config) async {
+    // 在弹窗之外创建 Future，避免弹窗因屏幕旋转等原因重建时重复发送请求
+    final future = _getTestImage()
+        .then((image) => _llm.testConfig(config, image))
+        .then((reply) => _TestOutcome.ok(reply))
+        .catchError((e) => _TestOutcome.fail(e.toString()));
     // 显示加载中的对话框，测试完成后替换内容
     final result = await showDialog<_TestOutcome>(
       context: context,
       barrierDismissible: false,
       builder: (context) {
-        final imageFuture = _getTestImage();
-        final llmFuture = imageFuture
-            .then((image) => _llm.testConfig(config, image));
         return FutureBuilder<_TestOutcome>(
-          future: llmFuture
-              .then((reply) => _TestOutcome.ok(reply))
-              .catchError((e) => _TestOutcome.fail(e.toString())),
+          future: future,
           builder: (context, snap) {
             final reply = snap.data;
             return AlertDialog(
