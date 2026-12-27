@@ -8,7 +8,7 @@
 
 English | [简体中文](docs/README.zh-CN.md)
 
-A local-first Flutter app for tracking the physical things you buy: what you paid, how long you kept them, and when (or whether) you let them go.
+A local-first Flutter app for tracking the physical things you buy: what you paid, how long you kept them, and when (or whether) you let them go. Free and open source under the MIT License.
 
 ## Features
 
@@ -47,3 +47,9 @@ flutter test
 
 - [Architecture & data model](docs/architecture.md) — [中文](docs/architecture.zh-CN.md)
 - [中文 README](docs/README.zh-CN.md)
+
+## License
+
+[MIT](LICENSE) © 2026 whynbnb
+
+Upstream repository: [github.com/whynbnb/worth_reng](https://github.com/whynbnb/worth_reng)

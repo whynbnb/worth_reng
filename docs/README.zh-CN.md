@@ -8,7 +8,7 @@
 
 [English](../README.md) | 简体中文
 
-一个本地优先的 Flutter 应用，用来记录买的实体物品：花了多少钱、用了多久、什么时候扔（或者还在用）。
+一个本地优先的 Flutter 应用，用来记录买的实体物品：花了多少钱、用了多久、什么时候扔（或者还在用）。基于 MIT 协议开源。
 
 ## 功能
 
@@ -47,3 +47,9 @@ flutter test
 
 - [架构与数据模型](architecture.zh-CN.md) · [English](architecture.md)
 - [English README](../README.md)
+
+## 开源协议
+
+[MIT](../LICENSE) © 2026 whynbnb
+
+上游仓库：[github.com/whynbnb/worth_reng](https://github.com/whynbnb/worth_reng)
