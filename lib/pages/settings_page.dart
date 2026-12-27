@@ -272,13 +272,21 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
+    final name = nameCtrl.text.trim();
+    final baseUrl = urlCtrl.text.trim();
+    final apiKey = keyCtrl.text.trim();
+    final model = modelCtrl.text.trim();
+    nameCtrl.dispose();
+    urlCtrl.dispose();
+    keyCtrl.dispose();
+    modelCtrl.dispose();
     if (ok != true) return;
     await _repo.saveLlmConfig(
       id: existing?.id,
-      name: nameCtrl.text.trim(),
-      baseUrl: urlCtrl.text.trim(),
-      apiKey: keyCtrl.text.trim(),
-      model: modelCtrl.text.trim(),
+      name: name,
+      baseUrl: baseUrl,
+      apiKey: apiKey,
+      model: model,
     );
   }
 

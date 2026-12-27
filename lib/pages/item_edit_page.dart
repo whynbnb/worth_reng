@@ -1206,6 +1206,10 @@ class ImageSection extends StatelessWidget {
         ),
       ),
     );
+    final tagText = tagController.text.trim();
+    final captionText = captionController.text.trim();
+    tagController.dispose();
+    captionController.dispose();
     if (result != true) return;
     final idx = images.indexOf(image);
     if (idx >= 0) {
@@ -1214,10 +1218,8 @@ class ImageSection extends StatelessWidget {
         bytes: image.bytes,
         thumb: image.thumb,
         fileName: image.fileName,
-        tag: tagController.text.trim().isEmpty ? null : tagController.text.trim(),
-        caption: captionController.text.trim().isEmpty
-            ? null
-            : captionController.text.trim(),
+        tag: tagText.isEmpty ? null : tagText,
+        caption: captionText.isEmpty ? null : captionText,
         takenAt: takenAt,
         sortOrder: image.sortOrder,
       );
