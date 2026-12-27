@@ -224,10 +224,13 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
       children: [
         Expanded(
           child: FilledButton.tonalIcon(
-            onPressed: () async {
-              await _repo.setDiscarded(_item, true);
-              _reload();
-            },
+            // 已扔状态下禁用，避免重复点击覆盖原有丢弃时间
+            onPressed: _item.stillInUse
+                ? () async {
+                    await _repo.setDiscarded(_item, true);
+                    _reload();
+                  }
+                : null,
             icon: const Icon(Icons.delete_outline, size: 18),
             label: const Text('标记为已扔'),
           ),
@@ -235,10 +238,12 @@ class _ItemDetailPageState extends State<ItemDetailPage> {
         const SizedBox(width: 8),
         Expanded(
           child: FilledButton.tonalIcon(
-            onPressed: () async {
-              await _repo.setDiscarded(_item, false);
-              _reload();
-            },
+            onPressed: _item.stillInUse
+                ? null
+                : () async {
+                    await _repo.setDiscarded(_item, false);
+                    _reload();
+                  },
             icon: const Icon(Icons.replay, size: 18),
             label: const Text('仍在使用'),
           ),
