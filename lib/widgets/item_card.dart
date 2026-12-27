@@ -7,7 +7,7 @@ import '../data/database.dart';
 import '../data/item_repository.dart';
 import '../utils/format.dart';
 
-class ItemCard extends StatelessWidget {
+class ItemCard extends StatefulWidget {
   final ItemWithCategory entry;
   final ItemRepository repository;
   final VoidCallback onTap;
@@ -20,7 +20,32 @@ class ItemCard extends StatelessWidget {
   });
 
   @override
+  State<ItemCard> createState() => _ItemCardState();
+}
+
+class _ItemCardState extends State<ItemCard> {
+  late Future<Uint8List?> _thumbFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _thumbFuture = widget.repository.firstThumb(widget.entry.item.id);
+  }
+
+  @override
+  void didUpdateWidget(covariant ItemCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 物品或图片更新后重新读取缩略图，其余重建复用已有 Future
+    if (oldWidget.repository != widget.repository ||
+        oldWidget.entry.item.id != widget.entry.item.id ||
+        oldWidget.entry.item.updatedAt != widget.entry.item.updatedAt) {
+      _thumbFuture = widget.repository.firstThumb(widget.entry.item.id);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final entry = widget.entry;
     final item = entry.item;
     final scheme = Theme.of(context).colorScheme;
     final category = ItemCategory.of(entry.categoryName);
@@ -28,7 +53,7 @@ class ItemCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
+        onTap: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(
@@ -40,7 +65,7 @@ class ItemCard extends StatelessWidget {
                   width: 56,
                   height: 56,
                   child: FutureBuilder<Uint8List?>(
-                    future: repository.firstThumb(item.id),
+                    future: _thumbFuture,
                     builder: (context, snap) {
                       if (snap.hasData) {
                         return Image.memory(snap.data!,
@@ -132,7 +157,7 @@ class ItemCard extends StatelessWidget {
   }
 
   Widget _statusBadge(BuildContext context) {
-    final item = entry.item;
+    final item = widget.entry.item;
     final color = item.stillInUse ? Colors.green : Colors.grey;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
