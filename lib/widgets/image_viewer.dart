@@ -36,7 +36,21 @@ class ImageViewer extends StatefulWidget {
 }
 
 class _ImageViewerState extends State<ImageViewer> {
-  late int _index = widget.initialIndex.clamp(0, widget.images.length - 1);
+  late final PageController _controller;
+  late int _index;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex.clamp(0, widget.images.length - 1);
+    _controller = PageController(initialPage: _index);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +60,7 @@ class _ImageViewerState extends State<ImageViewer> {
         children: [
           PageView.builder(
             itemCount: widget.images.length,
-            controller: PageController(initialPage: _index),
+            controller: _controller,
             onPageChanged: (i) => setState(() => _index = i),
             itemBuilder: (context, i) {
               return Center(
