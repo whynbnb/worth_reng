@@ -4,6 +4,8 @@
 
 # Worth Reng · 什么值得扔
 
+> Vibe Coding而成（DeepSeek V4.1 Flash 1214 / OpenCode / HITL）
+
 [English](../README.md) | 简体中文
 
 一个本地优先的 Flutter 应用，用来记录买的实体物品：花了多少钱、用了多久、什么时候扔（或者还在用）。

@@ -4,6 +4,8 @@
 
 # Worth Reng · 什么值得扔
 
+> Vibe-coded (DeepSeek V4.1 Flash 1214 / OpenCode / HITL)
+
 English | [简体中文](docs/README.zh-CN.md)
 
 A local-first Flutter app for tracking the physical things you buy: what you paid, how long you kept them, and when (or whether) you let them go.
