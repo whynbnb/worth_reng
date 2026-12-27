@@ -58,10 +58,12 @@ class ImageService {
   }
 
   Future<PickedImage> _process(Uint8List raw, String fileName) async {
-    final decoded = img.decodeImage(raw);
-    if (decoded == null) {
+    final rawDecoded = img.decodeImage(raw);
+    if (rawDecoded == null) {
       throw const FormatException('无法解码所选图片');
     }
+    // 按 EXIF 方向信息旋转像素，避免丢失方向标记后照片显示歪斜
+    final decoded = img.bakeOrientation(rawDecoded);
     final full = _downscale(decoded, _maxSide);
     final thumb = _downscale(decoded, _thumbSide);
     return PickedImage(
