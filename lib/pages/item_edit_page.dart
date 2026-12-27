@@ -310,7 +310,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
     final t = v?.trim() ?? '';
     if (t.isEmpty) return null;
     final p = double.tryParse(t);
-    if (p == null || p < 0) return '请输入有效价格';
+    if (p == null || !p.isFinite || p < 0) return '请输入有效价格';
     return null;
   }
 
