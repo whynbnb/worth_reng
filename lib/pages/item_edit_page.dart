@@ -269,9 +269,12 @@ class _ItemEditPageState extends State<ItemEditPage> {
         fill(_figureType, ['类型', '种类', '品类']);
         fill(_figureMaker, ['厂商', '制造商', '出品方', '品牌']);
       }
-      // 分类：匹配本库分类（精确名/包含关系）
-      final matched = _matchCategory(result.category);
-      if (matched != null) _selectedCategoryId = matched;
+      // 分类：匹配本库分类（精确名/包含关系）；
+      // 单一分类模式下分类固定为库的默认分类，AI 结果不应覆盖
+      if (!(_library?.singleCategory ?? false)) {
+        final matched = _matchCategory(result.category);
+        if (matched != null) _selectedCategoryId = matched;
+      }
       // 备注：details + summary 追加（不覆盖已有内容）
       final buf = StringBuffer();
       if (result.detailsLine.isNotEmpty) buf.write(result.detailsLine);
