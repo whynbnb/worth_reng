@@ -26,8 +26,17 @@ class LibrarySidebar extends StatelessWidget {
     this.header,
   });
 
+  /// 移动端抽屉内打开页面前先收起抽屉，避免返回时抽屉仍然展开
+  void _closeDrawerIfOpen(BuildContext context) {
+    final scaffold = Scaffold.maybeOf(context);
+    if (scaffold != null && scaffold.isDrawerOpen) {
+      scaffold.closeDrawer();
+    }
+  }
+
   /// 打开某个库的设置对话框
   void _openLibrarySettings(BuildContext context, Library library) {
+    _closeDrawerIfOpen(context);
     LibrarySettingsDialog.show(
       context,
       appState: appState,
@@ -132,6 +141,7 @@ class LibrarySidebar extends StatelessWidget {
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () {
+                      _closeDrawerIfOpen(context);
                       Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) =>
                             SettingsPage(repository: repository),
