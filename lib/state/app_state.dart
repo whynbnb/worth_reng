@@ -18,10 +18,12 @@ class AppState extends ChangeNotifier {
   bool ready = false;
 
   Future<void> init() async {
-    // 首次启动：创建预置演示库并写入演示数据
+    // 首次启动：创建预置演示库并写入演示数据（同一事务，避免中途失败留下半成品）
     if (!await repository.libraryExists()) {
-      final demoId = await createDemoLibrary(_db);
-      await seedDemoItems(_db, demoId);
+      await _db.transaction(() async {
+        final demoId = await createDemoLibrary(_db);
+        await seedDemoItems(_db, demoId);
+      });
     }
     await _refreshLibraries();
     if (libraries.isEmpty) {
