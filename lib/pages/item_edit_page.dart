@@ -391,23 +391,29 @@ class _ItemEditPageState extends State<ItemEditPage> {
   }
 
   Future<void> _loadImages() async {
-    final rows = await widget.repository.listImages(widget.item!.id);
-    if (!mounted) return;
-    setState(() {
-      _images = rows
-          .map((r) => PendingImage(
-                id: r.id,
-                bytes: r.bytes,
-                thumb: r.thumb,
-                fileName: r.fileName,
-                tag: r.tag,
-                caption: r.caption,
-                takenAt: r.takenAt,
-                sortOrder: r.sortOrder,
-              ))
-          .toList();
-      _imagesLoading = false;
-    });
+    try {
+      final rows = await widget.repository.listImages(widget.item!.id);
+      if (!mounted) return;
+      setState(() {
+        _images = rows
+            .map((r) => PendingImage(
+                  id: r.id,
+                  bytes: r.bytes,
+                  thumb: r.thumb,
+                  fileName: r.fileName,
+                  tag: r.tag,
+                  caption: r.caption,
+                  takenAt: r.takenAt,
+                  sortOrder: r.sortOrder,
+                ))
+            .toList();
+        _imagesLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _imagesLoading = false);
+      _toast('加载图片失败：$e');
+    }
   }
 
   @override
@@ -472,7 +478,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _saving ? null : _save,
+        onPressed: (_saving || _imagesLoading) ? null : _save,
         icon: _saving
             ? const SizedBox(
                 width: 16,
@@ -838,6 +844,8 @@ class _ItemEditPageState extends State<ItemEditPage> {
   // ---------- 保存 ----------
 
   Future<void> _save() async {
+    // 编辑已有物品时图片异步加载；未加载完成就保存会清空原有图片
+    if (_imagesLoading) return;
     if (!_formKey.currentState!.validate()) return;
     if (!_stillInUse && _discardDate == null) {
       _discardDate = DateTime.now();
