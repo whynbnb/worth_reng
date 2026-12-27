@@ -409,24 +409,27 @@ class ItemRepository {
   }
 
   /// 保存编辑页中的全部图片：先清空该物品的图片，再整体写入。
-  Future<void> replaceImages(int itemId, List<PendingImage> images) async {
-    await (db.delete(db.itemImages)..where((t) => t.itemId.equals(itemId)))
-        .go();
-    var i = 0;
-    for (final p in images) {
-      await insertImage(
-        itemId,
-        PendingImage(
-          bytes: p.bytes,
-          thumb: p.thumb,
-          fileName: p.fileName,
-          tag: p.tag,
-          caption: p.caption,
-          takenAt: p.takenAt,
-          sortOrder: i++,
-        ),
-      );
-    }
+  /// 放在事务中，任何一步失败都会回滚，避免丢失原有图片。
+  Future<void> replaceImages(int itemId, List<PendingImage> images) {
+    return db.transaction(() async {
+      await (db.delete(db.itemImages)..where((t) => t.itemId.equals(itemId)))
+          .go();
+      var i = 0;
+      for (final p in images) {
+        await insertImage(
+          itemId,
+          PendingImage(
+            bytes: p.bytes,
+            thumb: p.thumb,
+            fileName: p.fileName,
+            tag: p.tag,
+            caption: p.caption,
+            takenAt: p.takenAt,
+            sortOrder: i++,
+          ),
+        );
+      }
+    });
   }
 
   // ---------- LLM 配置（应用级） ----------
