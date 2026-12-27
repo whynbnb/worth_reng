@@ -1,16 +1,43 @@
-# worth_reng
+# Worth Reng · 什么值得扔
 
-A new Flutter project.
+English | [简体中文](docs/README.zh-CN.md)
 
-## Getting Started
+A local-first Flutter app for tracking the physical things you buy: what you paid, how long you kept them, and when (or whether) you let them go.
 
-This project is a starting point for a Flutter application.
+## Features
 
-A few resources to get you started if this is your first Flutter project:
+- **Multiple libraries** — independent workspaces; items, categories and images never leak across libraries
+- **Item records** — purchase/discard dates, in-use status, original/bought/lowest prices, brand, notes
+- **Photos in SQLite** — multiple images per item with free-form tags, captions and dates
+- **Per-library categories** — create, rename, delete (blocked while in use), optional single-category mode and default category
+- **Meta types** — bind a category to Book or Figure to unlock type-specific fields (ISBN/author, IP/maker, …)
+- **AI quick entry** — send one or many photos to any OpenAI-compatible vision model to auto-fill the form
+- **Overview page** — totals, spend, and per-category breakdown
+- **Responsive layout** — drawer on narrow screens, persistent sidebar on desktop
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Tech stack
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Flutter · Drift (SQLite) · `image` · `image_picker` / `file_picker` · `http`
+
+All data, including LLM API keys, stays in the local database; AI calls go directly to the endpoint you configure.
+
+## Getting started
+
+Requires Flutter with Dart SDK `^3.9.0`.
+
+```bash
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs   # regenerate Drift code
+flutter run
+```
+
+Run tests:
+
+```bash
+flutter test
+```
+
+## Docs
+
+- [Architecture & data model](docs/architecture.md) — [中文](docs/architecture.zh-CN.md)
+- [中文 README](docs/README.zh-CN.md)
